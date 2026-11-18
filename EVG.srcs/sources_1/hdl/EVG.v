@@ -632,7 +632,7 @@ bd bd_i (
 
     .evrClk(evrClk),
     .evrRxChars(mgtRxChars[MGT_DATA_WIDTH-1:0]),
-    .evrRxCharIsK(mgtRxChars[MGT_CTYPE_WIDTH-1:0]),
+    .evrRxCharIsK(mgtRxCharIsK[MGT_CTYPE_WIDTH-1:0]),
     .evrPPSmarker(evrPPSmarker),
     .evrLinkUp(mgtRxLinkUp[0]),
     .evrHwDriverIn({{8-CFG_MPS_OUTPUT_COUNT{1'b0}}, ~mgtTxMPSmitigate}),
