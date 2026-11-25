@@ -56,6 +56,20 @@ def base_build():
           "data_width": 32,
           "sign": "unsigned"
         },
+        "MARBLE:mgt:freq": {
+          "access": "r",
+          "addr_width": 3, # 8x
+          "base_addr": 16+0,
+          "data_width": 32,
+          "sign": "unsigned"
+        },
+        "MARBLE:mgtRefClk0:freq": {
+          "access": "r",
+          "addr_width": 0,
+          "base_addr": 16+8,
+          "data_width": 32,
+          "sign": "unsigned"
+        },
         "FPGA:MODE:EVG": {
           "access": "rw",
           "addr_width": 0,

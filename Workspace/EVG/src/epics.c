@@ -37,6 +37,7 @@
 #include "iicFPGA.h"
 #include "ioSelect.h"
 #include "localPPS.h"
+#include "frequencyCounters.h"
 #include "mgt.h"
 #include "mgtClkSwitch.h"
 #include "mmcMailbox.h"
@@ -76,6 +77,7 @@ struct LEEPpacket {
 #define REG_SOFTWARE_BUILD_DATE             13
 #define REG_FPGA_REBOOT                     14
 #define REG_SECONDS_SINCE_BOOT              15
+#define F_REG_FREQUENCYCOUNTERS_BASE        16
 #define REG_FMC1_SERIAL_NUMBER              50
 #define REG_FMC2_SERIAL_NUMBER              51
 #define REG_FMC1_PART_NUMBER                54
@@ -182,6 +184,9 @@ readReg(int offset)
                                                                        & 0xFFFF;
     case REG_MARBLE_PMOD_INPUTS:  return GPIO_READ(GPIO_IDX_PMOD_FMC_MONITOR)
                                                                           >> 16;
+    case RRANGE(FREQUENCYCOUNTERS) {
+        return frequencyCountersRead(idx);
+    }
     case RRANGE(SI570) {
         return si570Read(idx);
     }

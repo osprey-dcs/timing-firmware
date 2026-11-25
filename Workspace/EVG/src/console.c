@@ -314,9 +314,9 @@ cmdFMON(int argc, char **argv)
 {
     static const char *names[] = { "System",
                                    "MGT REF0",
-                                   "si570 MGT REF1",
-                                   "FMC2.0 MGT REF2",
-                                   "FMC2.1 MGT REF3",
+                                   "MGT REF1",
+                                   "MGT REF2",
+                                   "mux. MGT REF3",
                                    "IDELAY Ref",
                                    "VCXO20",
                                    "FMC1 M2C0",
