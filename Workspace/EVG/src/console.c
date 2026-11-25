@@ -312,8 +312,6 @@ cmdDEBUG(int argc, char **argv)
 static void
 cmdFMON(int argc, char **argv)
 {
-    int i;
-    uint32_t csr, rate;
     static const char *names[] = { "System",
                                    "MGT REF0",
                                    "si570 MGT REF1",
@@ -334,19 +332,22 @@ cmdFMON(int argc, char **argv)
                                    "MGT Rx[5]",
                                    "MGT Rx[6]",
                                    "MGT Rx[7]" };
-    for (i = 0 ; i < sizeof names / sizeof names[0] ; i++) {
+
+    GPIO_WRITE(GPIO_IDX_FREQUENCY_CSR, 0xff);
+    uint8_t nClks = (GPIO_READ(GPIO_IDX_FREQUENCY_CSR) & 0xff)+1;
+
+    if(nClks != NELEM(names))
+        print("warning: fmon name mis-match\n");
+
+    if(nClks > NELEM(names))
+        nClks = NELEM(names);
+
+    for (uint8_t i = 0 ; i < nClks ; i++) {
         printf("%17s clock: ", names[i]);
-        GPIO_WRITE(GPIO_IDX_FREQUENCY_COUNTERS, i);
-        csr = GPIO_READ(GPIO_IDX_FREQUENCY_COUNTERS);
-        rate = csr & 0x3FFFFFFF;
-        if (csr & 0x80000000) {
-            /* Lower accuracy with internal PPS marker */
-            rate /= 1000;
-            printf("%3d.%03d\n", rate / 1000, rate % 1000);
-        }
-        else {
-            printf("%3d.%06d\n", rate / 1000000, rate % 1000000);
-        }
+        GPIO_WRITE(GPIO_IDX_FREQUENCY_CSR, i);
+        uint32_t csr = GPIO_READ(GPIO_IDX_FREQUENCY_COUNTERS);
+        uint32_t rate = csr & 0x7FFFFFFF;
+        printf("%3d.%06d%s\n", rate / 1000000, rate % 1000000, csr&0x80000000 ? " (invalid)" : "");
     }
 }
 

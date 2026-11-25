@@ -553,42 +553,35 @@ mps #(
 ///////////////////////////////////////////////////////////////////////////////
 // Measure clocks
 localparam FREQ_MON_CHANNEL_COUNT = 20;
-wire [29:0] measuredFrequency;
-wire measuredUsingInteralAcqMarker;
-reg [$clog2(FREQ_MON_CHANNEL_COUNT)-1:0] frequencyChannelSelect = 0;
 frequencyCounters #(
-    .CLOCKS_PER_ACQUISITION(CFG_SYSCLK_RATE),
+    .SYS_FREQ(CFG_SYSCLK_RATE),
     .CHANNEL_COUNT(FREQ_MON_CHANNEL_COUNT))
   frequencyCounters (
-    .clk(sysClk),
-    .measuredClocks({ mgtRxClks[7],
-                      mgtRxClks[6],
-                      mgtRxClks[5],
-                      mgtRxClks[4],
-                      mgtRxClks[3],
-                      mgtRxClks[2],
-                      mgtRxClks[1],
-                      mgtRxClks[0],
-                      evgClk,
-                      clkFMC2Cleaned[1],
-                      clkFMC2Cleaned[0],
-                      clkFMC1_M2C1,
-                      clkFMC1_M2C0,
-                      clk20,
-                      clk200,
-                      gtRefClk, // 4x
-                      sysClk }),
-    .acqMarker_a(hwPPSmarker_a),
-    .useInternalAcqMarker(measuredUsingInteralAcqMarker),
-    .channelSelect(frequencyChannelSelect),
-    .frequency(measuredFrequency));
-always @(posedge sysClk) begin
-    if (GPIO_STROBES[GPIO_IDX_FREQUENCY_COUNTERS]) begin
-        frequencyChannelSelect <= GPIO_OUT[$clog2(FREQ_MON_CHANNEL_COUNT)-1:0];
-    end
-end
-assign GPIO_IN[GPIO_IDX_FREQUENCY_COUNTERS] = { measuredUsingInteralAcqMarker,
-                                                      1'b0, measuredFrequency };
+    .sysClk(sysClk),
+    .monClks({
+      mgtRxClks[7],
+      mgtRxClks[6],
+      mgtRxClks[5],
+      mgtRxClks[4],
+      mgtRxClks[3],
+      mgtRxClks[2],
+      mgtRxClks[1],
+      mgtRxClks[0],
+      evgClk,
+      clkFMC2Cleaned[1],
+      clkFMC2Cleaned[0],
+      clkFMC1_M2C1,
+      clkFMC1_M2C0,
+      clk20,
+      clk200,
+      gtRefClk, // 4x
+      sysClk }),
+    .acqDone_a(hwPPSmarker_a),
+    .sysStrobeCSR(GPIO_STROBES[GPIO_IDX_FREQUENCY_CSR]),
+    .sysControl(GPIO_OUT),
+    .sysStatus(GPIO_IN[GPIO_IDX_FREQUENCY_CSR]),
+    .sysCurFreq(GPIO_IN[GPIO_IDX_FREQUENCY_COUNTERS])
+);
 
 ///////////////////////////////////////////////////////////////////////////////
 // Delay data from PHY
