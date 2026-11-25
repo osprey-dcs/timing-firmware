@@ -481,15 +481,29 @@ def base_build():
         "CLKIN:div1": {
             "access": "rw",
             "addr_width": 0,
-            "base_addr": 500,
+            "base_addr": 500+0,
             "data_width": 7, # [1, 64]
             "sign": "unsigned"
         },
         "CLKIN:div2": {
             "access": "rw",
             "addr_width": 0,
-            "base_addr": 501,
+            "base_addr": 500+1,
             "data_width": 7, # [1, 64]
+            "sign": "unsigned"
+        },
+        "CLKIN:div1:rb": {
+            "access": "rw",
+            "addr_width": 1, # 2x
+            "base_addr": 500+2,
+            "data_width": 8,
+            "sign": "unsigned"
+        },
+        "CLKIN:div2:rb": {
+            "access": "rw",
+            "addr_width": 1, # 2x
+            "base_addr": 500+4,
+            "data_width": 8,
             "sign": "unsigned"
         },
     }

@@ -35,7 +35,7 @@ int ospreyRFINreadADS7253(int i);
 
 int ospreyEFINlmk01801Set(unsigned fmc, unsigned value);
 
-#define OSPREYRFIN_SIZE 2
+#define OSPREYRFIN_SIZE 8
 uint32_t osreyRFINRead(uint32_t addr);
 void osreyRFINWrite(uint32_t addr, uint32_t value);
 

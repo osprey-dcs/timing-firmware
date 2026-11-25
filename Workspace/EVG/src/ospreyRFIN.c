@@ -239,9 +239,9 @@ void bupdate(uint32_t *val, uint8_t high, uint8_t low, uint32_t fld)
 static uint8_t clkDiv[2]; // range [0, 63]
 
 static
-void splitDiv(uint8_t input, uint8_t *oa, uint8_t *ob)
+void splitDiv(uint8_t* pinput, uint8_t *oa, uint8_t *ob)
 {
-    input++;
+    uint8_t input = *pinput+1;
     // input range [1, 64]
     uint8_t a, b; // range [1, 8]
     for(a=8; a>0; a--) { // prefer larger IN divider
@@ -249,18 +249,21 @@ void splitDiv(uint8_t input, uint8_t *oa, uint8_t *ob)
             if(a*b == input) {
                 *oa = a; // [1, 8] (8 will wrap to 0)
                 *ob = b;
-                return;
+                goto done;
             }
         }
     }
-    *oa = 7;
-    *ob = 7;
+    // impossible divider, fall back to /64
+    *oa = 8;
+    *ob = 8;
+done:
+    *pinput = (*oa * *ob) - 1;
 }
 
 static
 void lmk01801setup(bool reset)
 {
-    printf("%s(%s)\n", __func__, reset ? "reset" : "");
+    printf("%s(%s, %u, %u)\n", __func__, reset ? "reset" : "", clkDiv[0], clkDiv[1]);
 
     if(!(ioSelectStatus() & IOSELECT_STATUS_FMC1_IS_PRESENT))
         return;
@@ -272,7 +275,8 @@ void lmk01801setup(bool reset)
     {
         uint8_t CLKin, CLKout;
 
-        splitDiv(clkDiv[0], &CLKin, &CLKout);
+        splitDiv(&clkDiv[0], &CLKin, &CLKout);
+        printf("  %u <- %u * %u\n", clkDiv[0]+1, CLKin, CLKout);
         // CLKin0_MUX
         bupdate(&r0, 18, 17, CLKin!=1); // enable divider if needed
         // CLKin0_DIV
@@ -280,7 +284,8 @@ void lmk01801setup(bool reset)
         // CLKout4_7_DIV
         bupdate(&r5, 9, 7, CLKout);
 
-        splitDiv(clkDiv[1], &CLKin, &CLKout);
+        splitDiv(&clkDiv[1], &CLKin, &CLKout);
+        printf("  %u <- %u * %u\n", clkDiv[1]+1, CLKin, CLKout);
         // CLKin1_MUX
         bupdate(&r0, 23, 22, CLKin!=1); // enable divider if needed
         // CLKin1_DIV
@@ -340,6 +345,9 @@ ospreyRFINinit(void)
 #define F_REG_CLKDIV_BASE       0
 #  define CLKDIV_SIZE       2
 
+#define F_REG_CLKDIVRB_BASE     2
+#  define CLKDIVRB_SIZE     4
+
 #define RRANGE(REG) (F_REG_ ## REG ## _BASE) ... (F_REG_ ## REG ## _BASE + REG ## _SIZE - 1): \
     idx = offset - F_REG_ ## REG ## _BASE;
 
@@ -350,6 +358,14 @@ uint32_t osreyRFINRead(uint32_t offset)
     case RRANGE(CLKDIV) {
         return clkDiv[idx]+1;
     }
+    case RRANGE(CLKDIVRB) {
+        uint8_t cur = clkDiv[!!(idx&2)], in = cur, out[2];
+        splitDiv(&in, &out[0], &out[1]);
+        if(in != cur)
+            printf("WARNING -- current divider is impossible? %u\n", cur);
+        return out[!!(idx&1)];
+    }
+    case OSPREYRFIN_SIZE ... 0xff: break; // trigger compile error if _SIZE is too small
     }
     return 0xdeadbeef;
 }
