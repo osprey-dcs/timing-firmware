@@ -25,7 +25,9 @@
 #include <stdbool.h>
 #include "ioSelect.h"
 #include "ospreyRFIN.h"
+#include "epics.h"
 #include "gpio.h"
+#include "mgtClkSwitch.h"
 #include "util.h"
 
 #define CSR_W_STOP_ADC      0x1
@@ -380,8 +382,23 @@ void osreyRFINWrite(uint32_t offset, uint32_t value)
         value--; // [0, 63]
 
         if(value != clkDiv[idx]) {
+            int mySrc = MGT_CLK_SWITCH_INPUT_FMC1_GBTCLK0 + idx;
+            int curSrc = getMgtClkSwitch0();
+            if(curSrc==mySrc) {
+                // The MGTs do not react well to having the reference frequency change,
+                // and may get stuck in an inoperative state with no status indicating an issue.
+                // So when we are the source, disable while changing freq. to trigger PLL loss of lock.
+                mgtClkSwitchConnectOutputToInput(MGT_CLK_SWITCH_OUTPUT_MGTCLK0,
+                                                 MGT_CLK_SWITCH_INPUT_DISABLE_OUTPUT);
+            }
+
             clkDiv[idx] = value;
             lmk01801setup(false);
+
+            if(curSrc==mySrc) {
+                // re-enable
+                mgtClkSwitchConnectOutputToInput(MGT_CLK_SWITCH_OUTPUT_MGTCLK0, mySrc);
+            }
         }
         break;
     }
