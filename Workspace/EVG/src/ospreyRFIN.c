@@ -25,7 +25,6 @@
 #include <stdbool.h>
 #include "ioSelect.h"
 #include "ospreyRFIN.h"
-#include "epics.h"
 #include "gpio.h"
 #include "mgtClkSwitch.h"
 #include "util.h"

@@ -122,55 +122,7 @@ struct LEEPpacket {
 #  define MPS_MERGE_SIZE            1000
 
 static int powerUpFlag = 1;
-static int mgtClkSwitch0 = -1; // spoil
 static uint32_t loopCount;
-
-int
-getMgtClkSwitch0(void)
-{
-    return mgtClkSwitch0;
-}
-
-void
-setMgtClkSwitch0(int inputClkIndex)
-{
-    if ((inputClkIndex < 0)
-     || (inputClkIndex > MGT_CLK_SWITCH_INPUT_DISABLE_OUTPUT)) {
-        return;
-    }
-    if (((inputClkIndex == MGT_CLK_SWITCH_INPUT_FMC1_GBTCLK0)
-      || (inputClkIndex == MGT_CLK_SWITCH_INPUT_FMC1_GBTCLK1))
-     && (!(ioSelectStatus() & IOSELECT_STATUS_FMC1_IS_PRESENT))) {
-        printf("WARNING -- Setting MGT clock to FMC1 GBTCLK but "
-               "RF-IN mezzanine card is not present!\n");
-    }
-    if (inputClkIndex != mgtClkSwitch0) {
-        // The MGTs do not react well to having the reference frequency change,
-        // and get stuck in an inoperative state with no status indicating an issue.
-        // So briefly disable the reference to trigger PLL loss of lock.
-        mgtClkSwitchConnectOutputToInput(MGT_CLK_SWITCH_OUTPUT_MGTCLK0,
-                                         MGT_CLK_SWITCH_INPUT_DISABLE_OUTPUT);
-        microsecondSpin(10);
-        mgtClkSwitchConnectOutputToInput(MGT_CLK_SWITCH_OUTPUT_MGTCLK0,
-                                         inputClkIndex);
-        if (debugFlags & DEBUGFLAG_EPICS_WRITE) {
-            printf("Drive MGT clock from ");
-            switch(inputClkIndex) {
-            case MGT_CLK_SWITCH_INPUT_FPGA_REF_CLK0:
-                                                printf("FPGA Ref Clk 0"); break;
-            case MGT_CLK_SWITCH_INPUT_SI570_CLK:
-                                                printf("Marble SI570");   break;
-            case MGT_CLK_SWITCH_INPUT_FMC1_GBTCLK0:
-                                                printf("FMC1 GBTCLK0");   break;
-            case MGT_CLK_SWITCH_INPUT_FMC1_GBTCLK1:
-                                                printf("FMC1 GBTCLK1");   break;
-            default:                   printf("Input %d", inputClkIndex); break;
-            }
-            printf(".\n");
-        }
-        mgtClkSwitch0 = inputClkIndex;
-    }
-}
 
 #define RRANGE(REG) (F_REG_ ## REG ## _BASE) ... (F_REG_ ## REG ## _BASE + REG ## _SIZE - 1): \
     idx = offset - F_REG_ ## REG ## _BASE;
@@ -251,7 +203,7 @@ readReg(int offset)
     case RRANGE(MGTMON) {
         return mgtFetchSysmon(idx);
     }
-    case REG_MARBLE_MGT_REFCLK_SOURCE: return mgtClkSwitch0;
+    case REG_MARBLE_MGT_REFCLK_SOURCE: return getMgtClkSwitch0();
     case REG_MARBLE_PPS_LOCAL_CSR:     return localPPSstatus();
     case RRANGE(MPS_LOCAL) {
         return mpsRead(idx);
