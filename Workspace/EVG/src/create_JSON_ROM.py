@@ -31,28 +31,28 @@ def base_build():
         "firmwareBuildDate": {
           "access": "r",
           "addr_width": 0,
-          "base_addr": 20,
+          "base_addr": 12,
           "data_width": 32,
           "sign": "unsigned"
         },
         "softwareBuildDate": {
           "access": "r",
           "addr_width": 0,
-          "base_addr": 21,
+          "base_addr": 13,
           "data_width": 32,
           "sign": "unsigned"
         },
         "FPGA:reboot": {
           "access": "w",
           "addr_width": 0,
-          "base_addr": 30,
+          "base_addr": 14,
           "data_width": 32,
           "sign": "unsigned"
         },
         "FPGA:uptime": {
           "access": "r",
           "addr_width": 0,
-          "base_addr": 40,
+          "base_addr": 15,
           "data_width": 32,
           "sign": "unsigned"
         },

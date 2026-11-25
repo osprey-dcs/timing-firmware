@@ -72,10 +72,10 @@ struct LEEPpacket {
 
 #define REG_POWERUP_STATE                   10
 #define REG_LOOP_COUNT                      11
-#define REG_FIRMWARE_BUILD_DATE             20
-#define REG_SOFTWARE_BUILD_DATE             21
-#define REG_FPGA_REBOOT                     30
-#define REG_SECONDS_SINCE_BOOT              40
+#define REG_FIRMWARE_BUILD_DATE             12
+#define REG_SOFTWARE_BUILD_DATE             13
+#define REG_FPGA_REBOOT                     14
+#define REG_SECONDS_SINCE_BOOT              15
 #define REG_FMC1_SERIAL_NUMBER              50
 #define REG_FMC2_SERIAL_NUMBER              51
 #define REG_FMC1_PART_NUMBER                54
