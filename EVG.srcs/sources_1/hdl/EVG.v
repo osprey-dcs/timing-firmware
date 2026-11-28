@@ -326,22 +326,8 @@ wire evrClk;
 wire [15:0] fmcOutputs;
 generate
     for(i=0; i<16; i=i+1) begin : fmcOutN
-        wire trig;
-        ODDR #(
-            .DDR_CLK_EDGE("SAME_EDGE"),
-            .INIT(0),
-            .SRTYPE("SYNC")
-        ) ddrN(
-            .C(evrClk),
-            .CE(1'b1),
-            .D1(fmcOutputs[i]),
-            .D2(fmcOutputs[i]),
-            .S(1'b0),
-            .R(1'b0),
-            .Q(trig)
-        );
         OBUFTDS outN (
-            .I(trig),
+            .I(fmcOutputs[i]),
             .T(!sysFMCisPresent[2]), // 1 - tri-state
             .O(FMC2_D_Output_P[i]),
             .OB(FMC2_D_Output_N[i])
@@ -351,7 +337,7 @@ endgenerate
 
 parameter TRIG_OUTPUT_COUNT = 24;
 wire [TRIG_OUTPUT_COUNT-1:0] trigOut;
-assign pmodOut = ~trigOut[0+:8]; // invert PMOD
+assign pmodOut = trigOut[0+:8]; // PMOD inverted by ACTIVE_LOW_MASK
 assign fmcOutputs = trigOut[8+:16];
 
 ioSelect #(.DEBUG("false"))
