@@ -2964,7 +2964,7 @@
             "value": "24"
           },
           "SERDES_FACTOR": {
-            "value": "1"
+            "value": "2"
           }
         }
       }
