@@ -220,28 +220,31 @@ genvar i, j;
 //
 
 // Parse addresses
-localparam REGSEL_WIDTH = 5;
+localparam REGSEL_WIDTH = 6;
 wire [REGSEL_WIDTH-1:0] s_wRegIndex = s_axi_awaddr[2+:REGSEL_WIDTH];
 wire [REGSEL_WIDTH-1:0] s_rRegIndex = s_axi_araddr[2+:REGSEL_WIDTH];
-localparam REG_IDX_CSR               = 5'd0;
-localparam REG_IDX_CONFIG            = 5'd1;
-localparam REG_IDX_DBUF              = 5'd2;
-localparam REG_IDX_SECONDS           = 5'd3;
-localparam REG_IDX_HEARTBEAT_DIVISOR = 5'd4;
-localparam REG_IDX_HW_TRIGGER_CONFIG = 5'd5;
-localparam REG_IDX_SW_EVENT          = 5'd6;
-localparam REG_IDX_SEQ_ADDR_CODE     = 5'd7;
-localparam REG_IDX_SEQ_GAP           = 5'd8;
-localparam REG_IDX_SEQ_COUNT         = 5'd9;
-localparam REG_IDX_DBUS_MAP          = 5'd10;
-localparam REG_IDX_TIMER_CSR         = 5'd11;
-localparam REG_IDX_LATENCY_CSR       = 5'd12;
-localparam REG_IDX_HW_TRIGGER_COUNT  = 5'd13;
-localparam REG_IDX_PPS_MONITOR       = 5'd14;
-// 1 bit for timerInitValSel
-// up to 3 bits for timerSel
-localparam REG_IDX_TIMER_CONFIG_BASE = 5'd16;
-localparam REG_IDX_TIMER_CONFIG_MASK = 5'b1zzzz;
+localparam [REGSEL_WIDTH-1:0]
+    REG_IDX_CSR               = 4'd0,
+    REG_IDX_CONFIG            = 4'd1,
+    REG_IDX_DBUF              = 4'd2,
+    REG_IDX_SECONDS           = 4'd3,
+    REG_IDX_HEARTBEAT_DIVISOR = 4'd4,
+    REG_IDX_HW_TRIGGER_CONFIG = 4'd5,
+    REG_IDX_SW_EVENT          = 4'd6,
+    REG_IDX_SEQ_ADDR_CODE     = 4'd7,
+    REG_IDX_SEQ_GAP           = 4'd8,
+    REG_IDX_SEQ_COUNT         = 4'd9,
+    REG_IDX_DBUS_MAP          = 4'd10,
+    REG_IDX_TIMER_CSR         = 4'd11,
+    REG_IDX_LATENCY_CSR       = 4'd12,
+    REG_IDX_HW_TRIGGER_COUNT  = 4'd13,
+    REG_IDX_PPS_MONITOR       = 4'd14,
+    REG_IDX_TIMER_EVENT_BASE  = 6'b010000,
+    REG_IDX_TIMER_EVENT_MASK  = 6'b010zzz,
+    REG_IDX_TIMER_DIV_BASE    = 6'b011000,
+    REG_IDX_TIMER_DIV_MASK    = 6'b011zzz,
+    REG_IDX_TIMER_COUNT_BASE  = 6'b100000,
+    REG_IDX_TIMER_COUNT_MASK  = 6'b100zzz;
 
 reg sysSetSecondsToggle = 0;
 reg [31:0] sysPosixSeconds;
@@ -254,10 +257,8 @@ end
 reg sysTimerControlToggle = 0;
 reg [TIMER_COUNT-1:0] sysTimerCodeToggle = 0, sysTimerInitValToggle = 0;
 localparam TIMERSEL_WIDTH = $clog2(TIMER_COUNT);
-wire timerInitValSel = s_axi_awaddr[2];
-wire [TIMERSEL_WIDTH-1:0] timerSel = s_axi_awaddr[3+:TIMERSEL_WIDTH];
-wire timerInitValSelR = s_axi_araddr[2];
-wire [TIMERSEL_WIDTH-1:0] timerSelR = s_axi_araddr[3+:TIMERSEL_WIDTH];
+wire [TIMERSEL_WIDTH-1:0] timerSelW = s_axi_awaddr[2+:TIMERSEL_WIDTH];
+wire [TIMERSEL_WIDTH-1:0] timerSelR = s_axi_araddr[2+:TIMERSEL_WIDTH];
 wire [(2*TIMER_COUNT)-1:0] timerStatus;
 wire [31:0] timerInitial [0:TIMER_COUNT-1];
 
@@ -311,6 +312,7 @@ wire [27:0] seqStatus;
 wire [31:0] seqAddrCodeRbk, seqGapRbk, latencyStatus;
 wire [31:0] seqBankTrigCount;
 reg  [(TIMER_COUNT*8)-1:0] timerEventCodes = 0;
+wire  [7:0] timerEventCounter [0:TIMER_COUNT-1];
 
 // Configuration
 wire [3:0] seqAddrWidth  = SEQRAM_ADDR_WIDTH;
@@ -359,14 +361,12 @@ begin
             end
             else begin
             casez (s_wRegIndex)
-            REG_IDX_TIMER_CONFIG_MASK: begin
-                if (timerInitValSel) begin
-                   sysTimerInitValToggle[timerSel] <=
-                                               !sysTimerInitValToggle[timerSel];
-                end
-                else begin
-                   sysTimerCodeToggle[timerSel]<=!sysTimerCodeToggle[timerSel];
-                end
+            REG_IDX_TIMER_DIV_MASK: begin
+                sysTimerInitValToggle[timerSelW] <=
+                                            !sysTimerInitValToggle[timerSelW];
+            end
+            REG_IDX_TIMER_EVENT_MASK: begin
+                sysTimerCodeToggle[timerSelW]<=!sysTimerCodeToggle[timerSelW];
             end
             REG_IDX_DBUF: begin
                 dbufLastAddresses[dbufBank] <=
@@ -407,12 +407,14 @@ begin
         if (s_axi_arvalid && s_axi_arready) begin
             readDbuf <= dbufReadSel;
             casez (s_rRegIndex)
-            REG_IDX_TIMER_CONFIG_MASK: begin
-                if (timerInitValSelR) begin
-                    sysReadData <= timerInitial[timerSelR];
-                end else begin
-                    sysReadData <= {{24{1'b0}}, timerEventCodes[timerSelR*8+:8]};
-                end
+            REG_IDX_TIMER_DIV_MASK: begin
+                sysReadData <= timerInitial[timerSelR];
+            end
+            REG_IDX_TIMER_EVENT_MASK: begin
+                sysReadData <= {{24{1'b0}}, timerEventCodes[timerSelR*8+:8]};
+            end
+            REG_IDX_TIMER_COUNT_MASK: begin
+                sysReadData <= {24'h0, timerEventCounter[timerSelR]};
             end
             REG_IDX_CSR:            sysReadData <= sysStatus;
             REG_IDX_CONFIG:         sysReadData <= sysConfig;
@@ -636,6 +638,18 @@ for (i = 0 ; i < TIMER_COUNT ; i = i + 1) begin : timerRequester
     reg running = 0;
     (*MARK_DEBUG=DEBUG*) reg [32:0] timer = 0;
     wire timerDone = timer[32];
+
+    asyncounter #(
+        .N(8)
+    ) timerCountN (
+        .tick_clk(evgClk),
+        .tick(timerDone),
+        .latch(1'b1),
+        .reset(1'b0),
+        .samp_clk(s_axi_aclk),
+        .count(timerEventCounter[i])
+    );
+
     always @(posedge evgClk) begin
         timerCodeToggle_m <= sysTimerCodeToggle[i];
         timerCodeToggle   <= timerCodeToggle_m;

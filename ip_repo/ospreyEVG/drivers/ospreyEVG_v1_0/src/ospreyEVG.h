@@ -151,6 +151,9 @@ int ospreyEVGSetTimerEvent(int timerIndex, int evCode);
  * @return 0 or negative on error
  */
 int ospreyEVGSetTimerDivisor(int timerIndex, uint32_t divisor);
+/** Return a count of timer expirations modulo 256
+ */
+uint8_t ospreyEVGGetTimerCount(int timerIndex);
 /** Configure input edge event
  * @param hwTriggerIndex 0 thorugh evgConfigInfo::hwTriggerCount-1
  * @param edge 0 rising edge, 1 falling edge
@@ -253,6 +256,7 @@ int ospreyEVGDbufCapacity(void);
  */
 int ospreyEVGDbufSend(int dbufIndex, int size);
 
+#define OSPREYEVG_SIZE 0x100000
 int ospreyEVG_FEEDwrite(int offset, uint32_t value);
 uint32_t ospreyEVG_FEEDread(int offset);
 

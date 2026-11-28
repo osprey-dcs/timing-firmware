@@ -199,6 +199,15 @@ def ospreyEVG_build(EVG_REG_BASE=1000000,
             "sign": "unsigned",
         }
 
+    for addr, tmr in enumerate(range(1, timerCount+1), EVG_REG_BASE+128):
+        R[f"EVG:TMR:{tmr}:count"] = {
+            "access": "r",
+            "addr_width": 0,
+            "base_addr": addr,
+            "data_width": 8,
+            "sign": "unsigned",
+        }
+
     for off, trg in enumerate(range(1, hwTriggerCount+1)):
         R[f"EVG:TRG:r{trg}:ev"] = {
             "access": "rw",

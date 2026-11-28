@@ -1,5 +1,5 @@
-commit e48b0c35cd1bd4887e600936d07047342e7f5eee
+commit c83886b03a9823675c72024fc62002bae3514cbd
 Author: Michael Davidsaver <mdavidsaver@gmail.com>
-Date:   Sat Nov 21 13:28:32 2026 -0800
+Date:   Fri Nov 27 20:17:29 2026 -0800
 
-    fix missing return type
+    propagate parameters from AXI bus properties
