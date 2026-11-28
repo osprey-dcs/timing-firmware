@@ -1,7 +1,10 @@
+#!/usr/bin/env python3
 # Create JSON file that maps EPICS INP/OUT strings to register numbers
 
 from collections import OrderedDict
+from pathlib import Path
 import json
+import re
 
 import ospreyEVG
 import ospreyEVR
@@ -619,7 +622,7 @@ def merge_core(base, core):
     base.update(core)
     base['__metadata__'] = Mb
 
-def evt_merge():
+def evt_merge(xparams: {str:str}):
     R = base_build()
     merge_core(R, mpsLocal_build(
         MPS_REG_BASE=100000,
@@ -627,10 +630,11 @@ def evt_merge():
     ))
     merge_core(R, ospreyEVG.ospreyEVG_build(
         EVG_REG_BASE=1000000,
-        timerCount=8,
-        hwTriggerCount=16,
-        seqBankCount=8,
-        seqAddrWidth=11,
+        timerCount=int(xparams['XPAR_OSPREYEVG_TIMER_COUNT']),
+        hwTriggerCount=int(xparams['XPAR_OSPREYEVG_INPUT_COUNT']),
+        seqBankCount=int(xparams['XPAR_OSPREYEVG_SEQRAM_BANK_COUNT']),
+        seqAddrWidth=int(xparams['XPAR_OSPREYEVG_SEQRAM_ADDR_WIDTH'])-1,
+        rxCount=int(xparams['XPAR_OSPREYEVG_RX_COUNT']),
     ))
     merge_core(R, ospreyEVR.ospreyEVR_build(
         EVR_REG_BASE=1100000,
@@ -643,13 +647,43 @@ def sortOrdered(D: dict) -> OrderedDict:
   L.sort()
   return OrderedDict(L)
 
-def main():
-    R = evt_merge()
+def parsex(fname: Path) -> {str:str}:
+  '''Parse C preprocessor macro definitions out of xparametesr.h
+  '''
+  # "#define XPAR_OSPREYEVG_0_TIMER_COUNT 8"
+  #                         1             2
+  R = re.compile(r'''
+  ^\s* \# \s* define \s+ (\S+)   \s+   (\S.*) $
+  ''', re.VERBOSE)
+
+  defs = {}
+  with fname.open('r') as F:
+    for line in F:
+      M = R.match(line)
+      if M is None:
+        continue
+
+      mac, val = M.groups()
+      defs[mac] = val.strip()
+  return defs
+
+def getargs():
+  from argparse import ArgumentParser
+  P = ArgumentParser()
+  P.add_argument('xparam', metavar='FILE', type=Path,
+                 help='path to xparameters.h')
+  P.add_argument('json', metavar='FILE', type=Path,
+                 help='JSON file to write')
+  return P
+
+def main(args):
+    xp = parsex(args.xparam)
+    R = evt_merge(xp)
     S = json.dumps(R)
     # stablize order of dict (top, and nested)
     R2 = json.loads(S, object_hook=sortOrdered)
     S2 = json.dumps(R2, indent=2) # remove indent to save a few bytes
-    print(S2)
+    args.json.write_text(S2)
 
 if __name__=='__main__':
-    main()
+    main(getargs().parse_args())
