@@ -31,8 +31,8 @@
 
 #include <stdint.h>
 
-#define OSPREY_EVR_STATUS_TRISTATE_MASK         0xFFFC000
-#define OSPREY_EVR_STATUS_TRISTATE_SHIFT        14
+#define OSPREY_EVR_STATUS_DBUF_ADDR_WIDTH_MASK  0x3C00
+#define OSPREY_EVR_STATUS_DBUF_ADDR_WIDTH_SHIFT 14
 #define OSPREY_EVR_STATUS_ACTIVE_LOW_OUTPUTS    0x2000
 #define OSPREY_EVR_STATUS_SERDES_FACTOR_MASK    0x1E00
 #define OSPREY_EVR_STATUS_SERDES_FACTOR_SHIFT   9
@@ -42,6 +42,13 @@
 #define OSPREY_EVR_STATUS_FIFO_PENDING          0x04
 #define OSPREY_EVR_STATUS_TIMESTAMP_VALID       0x02
 #define OSPREY_EVR_STATUS_LINK_UP               0x01
+
+#define OSPREY_EVR_DBUF_CSR_ACKNOWLEDGE         0x80000000
+#define OSPREY_EVR_DBUF_STATUS_RX_DONE          0x80000
+#define OSPREY_EVR_DBUF_STATUS_RX_OVERRUN       0x40000
+#define OSPREY_EVR_DBUF_STATUS_RX_OVERFLOW      0x20000
+#define OSPREY_EVR_DBUF_STATUS_RX_ERROR         0x10000
+#define OSPREY_EVR_DBUF_STATUS_COUNT_MASK       0xFFFF
 
 #define OSPREY_EVR_ACTION_WRITE_FIFO        0x20000
 #define OSPREY_EVR_ACTION_INTERRUPT         0x10000
@@ -58,6 +65,28 @@ int ospreyEVRSetPulseDelay(int channel, uint32_t delay);
 int ospreyEVRSetPulseWidth(int channel, uint32_t width);
 int ospreyEVRGetTime(uint32_t *seconds, uint32_t *ticks);
 int ospreyEVRGetFifoEvent(uint32_t *seconds, uint32_t *ticks);
+
+/** Fetch pointer to Distributed Buffer memory
+ *
+ * Return value is pointer to base of buffer
+ */
+volatile void *ospreyEVRDbuf(void);
+
+/** Return distributed buffer capacity (bytes)
+ */
+int ospreyEVRDbufCapacity(void);
+
+/** Are distributed buffer packet contents valid?
+ */
+int ospreyEVRDbufValid(void);
+
+/** Distributed buffer packet reception fault?
+ */
+int ospreyEVRDbufFault(void);
+
+/** Acknowledge distributed buffer reception and/or clear fault
+ */
+void ospreyEVRDbufAcknowledge(void);
 
 #define OSPREYEVR_FEED_LIMIT 800
 int ospreyEVR_FEEDwrite(int offset, uint32_t value);

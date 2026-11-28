@@ -1,5 +1,5 @@
-commit e15d138fbd60db73ce232faedd6485f55615ca34
+commit 762b0b00a6f15889e7e32cd7291d17c05aedc914
 Author: Michael Davidsaver <mdavidsaver@gmail.com>
-Date:   Sat Nov 21 08:27:01 2026 -0800
+Date:   Sat Nov 28 15:40:32 2026 -0800
 
-    Advertise FEED register size
+    minor

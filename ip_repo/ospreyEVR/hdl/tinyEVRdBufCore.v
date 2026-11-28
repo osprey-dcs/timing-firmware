@@ -90,8 +90,9 @@ end
 assign sysData = dpramQ;
 
 assign sysStatus = {
+    {16-4{1'b0}},
     sysRxDone, rxOverrun, rxOverflow, rxError,
-    {32-4-(DISTRIBUTED_BUFFER_ADDRESS_WIDTH+1){1'b0}},
+    {16-(DISTRIBUTED_BUFFER_ADDRESS_WIDTH+1){1'b0}},
     rxCounter };
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -111,6 +112,8 @@ localparam S_IDLE   = 2'd0,
 (*MARK_DEBUG=DEBUG*) reg  [1:0] state = S_IDLE;
 (*MARK_DEBUG=DEBUG*) reg [15:0] checksum;
 reg        bufferSlot;
+wire [7:0] dbufChar = evrRxWord[7:0];
+wire       dbufCharIsK = evrRxIsK[0];
 
 // Communication from system
 (*ASYNC_REG="true"*) reg ackToggle_m = 0;
@@ -131,7 +134,7 @@ always @(posedge evrRxClk) begin
     else if (state == S_IDLE) begin
         bufferSlot <= 0;
         checksum <= 0;
-        if (evrRxIsK[1] && (evrRxWord[15:8] == EVCODE_K28_0)) begin
+        if (dbufCharIsK && (dbufChar == EVCODE_K28_0)) begin
             if (rxDone) begin
                 rxOverrun <= 1;
             end
@@ -145,8 +148,8 @@ always @(posedge evrRxClk) begin
         if (bufferSlot) begin
             case (state)
             S_DATA: begin
-                if (evrRxIsK[1]) begin
-                    if (evrRxWord[15:8] == EVCODE_K28_1) begin
+                if (dbufCharIsK) begin
+                    if (dbufChar == EVCODE_K28_1) begin
                         state <= S_CHK_HI;
                     end
                     else begin
@@ -162,12 +165,12 @@ always @(posedge evrRxClk) begin
                 end
                 else begin
                     rxCounter <= rxCounter + 1;
-                    dpram[dpramWaddr][dpramByteSel*8+:8] <= evrRxWord[15:8];
-                    checksum <= checksum + {8'h0, evrRxWord[15:8]};
+                    dpram[dpramWaddr][dpramByteSel*8+:8] <= dbufChar;
+                    checksum <= checksum + {8'h0, dbufChar};
                 end
             end
             S_CHK_HI: begin
-                if (evrRxIsK[1] || (evrRxWord[15:8] != ~checksum[15:8])) begin
+                if (dbufCharIsK || (dbufChar != ~checksum[15:8])) begin
                     rxError <= 1;
                     rxDone <= 1;
                     state <= S_IDLE;
@@ -177,7 +180,7 @@ always @(posedge evrRxClk) begin
                 end
             end
             S_CHK_LO: begin
-                if (evrRxIsK[1] || (evrRxWord[15:8] != ~checksum[7:0])) begin
+                if (dbufCharIsK || (dbufChar != ~checksum[7:0])) begin
                     rxError <= 1;
                 end
                 rxDone <= 1;

@@ -79,6 +79,7 @@ localparam SRCSEL_ZERO     = 3'd0,
            SRCSEL_LATCH    = 3'd2,
            SRCSEL_DBUS     = 3'd3,
            SRCSEL_EXTERNAL = 3'd4,
+           SRCSEL_CLOCK    = 3'd6,
            SRCSEL_ONE      = 3'd7;
 
 /*
@@ -96,16 +97,26 @@ wire [SRCSEL_WIDTH-1:0] srcSel     = evrControl[16+:SRCSEL_WIDTH];
  * Additional sources
  */
 (*MARK_DEBUG=DEBUG*) reg evrLatch = 0;
-(*ASYNC_REG="true"*) reg evrExtIn_m = 0;
-reg evrExtIn = 0, idleSrc = 0;
+(*ASYNC_REG="true"*) reg evrExtIn_m = 0, evrExtIn = 0;
+reg [SERDES_FACTOR-1:0] idleSrc = 0;
 
 always @* begin
     case (srcSel)
-    SRCSEL_DBUS:     idleSrc = evrDbusIn;
-    SRCSEL_LATCH:    idleSrc = evrLatch;
-    SRCSEL_EXTERNAL: idleSrc = evrExtIn;
-    SRCSEL_ONE:      idleSrc = 1;
-    default:         idleSrc = 0;
+    SRCSEL_DBUS:     idleSrc = {SERDES_FACTOR{evrDbusIn}};
+    SRCSEL_LATCH:    idleSrc = {SERDES_FACTOR{evrLatch}};
+    SRCSEL_EXTERNAL: idleSrc = {SERDES_FACTOR{evrExtIn}};
+    SRCSEL_ONE:      idleSrc = {SERDES_FACTOR{1'b1}};
+    SRCSEL_CLOCK: begin // reference clock pass-through
+      if(SERDES_FACTOR==1)
+        idleSrc = 1'b0; // nothing useful to do...
+      else
+        idleSrc = {
+          {SERDES_FACTOR-1{1'b0}},
+          {SERDES_FACTOR-1{1'b1}}
+        };
+
+    end
+    default:         idleSrc = {SERDES_FACTOR{1'b0}};
     endcase
 end
 
@@ -192,91 +203,31 @@ always @(posedge evrClk) begin
 end
 
 generate
-if (SERDES_FACTOR == 1) begin
-  assign evrPin = ACTIVE_LOW_OUTPUTS ? ~serdesWord : serdesWord;
+if (SERDES_FACTOR == 1 || SERDES_FACTOR == 2) begin
+  ODDR #(
+    .DDR_CLK_EDGE("SAME_EDGE"),
+    .INIT(ACTIVE_LOW_OUTPUTS),
+    .SRTYPE("SYNC")
+  ) pin (
+    .C(evrClk),
+    .CE(1'b1),
+    .D1(serdesWord[0] ^ ACTIVE_LOW_OUTPUTS),
+    .D2(serdesWord[SERDES_FACTOR-1] ^ ACTIVE_LOW_OUTPUTS),
+    .S(1'b0),
+    .R(1'b0),
+    .Q(evrPin)
+  );
 end
 else begin
   /////////////////////////////////////////////////////////////////////////////
   // Output serializer to get finer delay/width control
   // Based on wizard-generated example
-  wire [7:0] serdesPad = ACTIVE_LOW_OUTPUTS ?
-                                         ~{{8-SERDES_FACTOR{1'b0}}, serdesWord}
-                                        : {{8-SERDES_FACTOR{1'b0}}, serdesWord};
-  if (ACTIVE_LOW_OUTPUTS & 0) begin // FIXME: This glitch workaround fails -- the FPGA pin appears to still be driven by the OSERDES and hence still has the glitch -- Code disabled, but left in for now in case a working arrangement is figured out -- WEN, 2026-05-05
-  // With active-low outputs the OSERDES produces a short active glitch on
-  // startup.  To work arount this an ISERDES block is used to route the
-  // OSERDES output back to the firmware where it can be combined with a
-  // longer startup reset signal.
-  wire ofb_feedback;
-  wire iserdesO;
-  OSERDESE2 #(
-    .DATA_RATE_OQ   ("DDR"),
-    .DATA_RATE_TQ   ("SDR"),
-    .DATA_WIDTH     (SERDES_FACTOR),
-    .TRISTATE_WIDTH (1),
-    .INIT_OQ(ACTIVE_LOW_OUTPUTS),
-    .SRVAL_OQ(ACTIVE_LOW_OUTPUTS),
-    .SERDES_MODE    ("MASTER"))
-  evrDriverSERDES (
-    .D1             (serdesPad[0]),
-    .D2             (serdesPad[1]),
-    .D3             (serdesPad[2]),
-    .D4             (serdesPad[3]),
-    .D5             (serdesPad[4]),
-    .D6             (serdesPad[5]),
-    .D7             (serdesPad[6]),
-    .D8             (serdesPad[7]),
-    .T1             (1'b0),
-    .T2             (1'b0),
-    .T3             (1'b0),
-    .T4             (1'b0),
-    .SHIFTIN1       (1'b0),
-    .SHIFTIN2       (1'b0),
-    .SHIFTOUT1      (),
-    .SHIFTOUT2      (),
-    .OCE            (1'b1),
-    .CLK            (evrBitClk),
-    .CLKDIV         (evrClk),
-    .OQ             (),
-    .TQ             (),
-    .OFB            (ofb_feedback),
-    .TFB            (),
-    .TBYTEIN        (1'b0),
-    .TBYTEOUT       (),
-    .TCE            (1'b0),
-    .RST            (evrResetSERDES));
-
-  ISERDESE2 #(
-    .DATA_RATE("DDR"),
-    .DATA_WIDTH(8),
-    .INTERFACE_TYPE("NETWORKING"),
-    .OFB_USED("TRUE"))
-  ISERDESE2_i (
-    .O(iserdesO),
-    .D(1'b0),
-    .OFB(ofb_feedback),
-    .CLK(evrBitClk),
-    .CLKB(~evrBitClk),
-    .CLKDIV(evrClk),
-    .RST(1'b0),
-    .CE1(1'b1),
-    .BITSLIP(1'b0));
-
-  localparam RESET_EXTEND_COUNTER_WIDTH = 18;
-  reg [RESET_EXTEND_COUNTER_WIDTH-1:0] evrExtendCounter = ~0;
-  wire evrResetSERDESextended = evrExtendCounter[RESET_EXTEND_COUNTER_WIDTH-1];
-  always @(posedge evrClk) begin
-    if (evrResetSERDES) begin
-        evrExtendCounter <= ~0;
-    end
-    else if (evrResetSERDESextended) begin
-        evrExtendCounter <= evrExtendCounter - 1;
-    end
+  if(ACTIVE_LOW_OUTPUTS) begin
+    // With active-low outputs the OSERDES produces a short active glitch on startup.
+    invalid_SERDES_FACTOR_with_ACTIVE_LOW_OUTPUTS();
   end
+  wire [7:0] serdesPad = {{8-SERDES_FACTOR{1'b0}}, serdesWord};
 
-  assign evrPin = evrResetSERDESextended | iserdesO;
-  end
-  else begin
   // No need for the above ISERDES hack when outputs are active-high since
   // there's no startup glitch in this case.
   OSERDESE2 #(
@@ -316,7 +267,6 @@ else begin
     .TCE            (1'b0),
     .RST            (evrResetSERDES));
   end
-end
 endgenerate
 
 endmodule
