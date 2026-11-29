@@ -30,7 +30,7 @@
 reg ACLK = 0;
 reg ARESETn = 1;
 
-reg [11:0] ARADDR;
+reg [15:0] ARADDR;
 reg ARVALID = 0;
 wire ARREADY;
 
@@ -39,7 +39,7 @@ wire [1:0] RRESP;
 wire RVALID;
 reg RREADY = 0;
 
-reg [11:0] AWADDR;
+reg [15:0] AWADDR;
 reg AWVALID = 0;
 wire AWREADY;
 

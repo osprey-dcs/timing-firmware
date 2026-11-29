@@ -249,7 +249,8 @@ localparam [REGSEL_WIDTH-1:0] REG_INDEX_CSR               = 0,
                               REG_INDEX_TRIGGER_CONTROL   = 9,
                               REG_INDEX_TRIGGER_DELAY     = 10,
                               REG_INDEX_TRIGGER_WIDTH     = 11,
-                              REG_INDEX_DBUF_CSR          = 12;
+                              REG_INDEX_DBUF_CSR          = 12,
+                              REG_INDEX_CLKDIV         = 13;
 
 /*
  * Hardware output control registers
@@ -261,10 +262,12 @@ reg [OUTPUT_TRIGGER_SEL_WIDTH-1:0] sysOutputDriverSel = 0;
 reg [OUTPUT_TRIGGER_SEL_WIDTH-1:0] sysOutputRavel [0:HARDWARE_OUTPUT_COUNT-1];
 reg [HARDWARE_OUTPUT_COUNT-1:0] sysControlUpdateToggles = 0,
                                 sysDelayCountUpdateToggles = 0,
-                                sysWidthCountUpdateToggles = 0;
+                                sysWidthCountUpdateToggles = 0,
+                                sysClkDividerUpdateToggles = 0;
 reg [C_S_AXI_DATA_WIDTH-1:0] sysControlUpdateData = 0,
                              sysDelayCountUpdateData = 0,
-                             sysWidthCountUpdateData = 0;
+                             sysWidthCountUpdateData = 0,
+                             sysClkDividerUpdateData = 0;
 
 genvar o;
 for(o=0; o<HARDWARE_OUTPUT_COUNT; o=o+1) begin : ravelInit
@@ -281,14 +284,19 @@ wire [31:0] dbufStatus, dbufData;
  */
 wire coreWriteStrobe = (sysWriteStrobe && !wAddrIsDBUF &&
                                            (wRegIndex == REG_INDEX_ACTION_RAM));
-wire [(ACTION_STROBES_WIDTH+2)-1:0] evrRawActions;
+
+
+localparam RAW_STROBE_WIDTH = ACTION_STROBES_WIDTH+2, // width including internal actions
+           //RAW_STROBE_IRQ = ACTION_STROBES_WIDTH,
+           RAW_STROBE_FIFO  = ACTION_STROBES_WIDTH+1;
+wire [RAW_STROBE_WIDTH-1:0] evrRawActions;
 assign evrActionStrobes  = evrRawActions[0+:ACTION_STROBES_WIDTH];
-//wire evrInterruptRequest = evrRawActions[ACTION_STROBES_WIDTH];
-wire evrFifoWriteEnable  = evrRawActions[ACTION_STROBES_WIDTH+1];
+//wire evrInterruptRequest = evrRawActions[STROBE_IRQ];
+wire evrFifoWriteEnable  = evrRawActions[RAW_STROBE_FIFO];
 wire [31:0] sysActionReadback;
 smallEVR #(
     // 2 extra bits for FIFO log and (unused) IRQ
-    .ACTION_WIDTH(ACTION_STROBES_WIDTH+2),
+    .ACTION_WIDTH(RAW_STROBE_WIDTH),
     .DEBUG(DEBUG),
     .TIMESTAMP_WIDTH(64))
   ospreyEVRsmallEVR_i (
@@ -356,7 +364,7 @@ for (i = 0 ; i < HARDWARE_OUTPUT_COUNT ; i = i + 1) begin : outputDriver
     else
         assign dbus = 1'b0;
     ospreyEVRoutputDriver #(
-        .DATA_WIDTH(32),
+        .DATA_WIDTH(C_S_AXI_DATA_WIDTH),
         .SERDES_FACTOR(SERDES_FACTOR),
         .ACTIVE_LOW_OUTPUTS(ACTIVE_LOW_MASK[i]),
         .DEBUG(DEBUG))
@@ -364,9 +372,11 @@ for (i = 0 ; i < HARDWARE_OUTPUT_COUNT ; i = i + 1) begin : outputDriver
         .sysControlUpdateToggle(sysControlUpdateToggles[idx]),
         .sysDelayCountUpdateToggle(sysDelayCountUpdateToggles[idx]),
         .sysWidthCountUpdateToggle(sysWidthCountUpdateToggles[idx]),
+        .sysClkDividerUpdateToggle(sysClkDividerUpdateToggles[idx]),
         .sysControlUpdateData(sysControlUpdateData),
         .sysDelayCountUpdateData(sysDelayCountUpdateData),
         .sysWidthCountUpdateData(sysWidthCountUpdateData),
+        .sysClkDividerUpdateData(sysClkDividerUpdateData),
         .evrClk(evrClk),
         .evrBitClk(evrBitClk),
         .evrResetSERDES(evrResetSERDES),
@@ -517,6 +527,11 @@ always @(posedge s_axi_aclk) begin
             sysWidthCountUpdateData <= s_axi_wdata;
             sysWidthCountUpdateToggles[sysOutputDriverSel] <=
                                 !sysWidthCountUpdateToggles[sysOutputDriverSel];
+        end
+        REG_INDEX_CLKDIV: begin
+            sysClkDividerUpdateData <= s_axi_wdata;
+            sysClkDividerUpdateToggles[sysOutputDriverSel] <=
+                                !sysClkDividerUpdateToggles[sysOutputDriverSel];
         end
         default: ;
         endcase

@@ -99,11 +99,19 @@ def ospreyEVR_build(EVR_REG_BASE=1100000, hwOutputCount=8):
             "sign": "unsigned",
         }
 
+    for addr, idx in enumerate(range(1, hwOutputCount+1), EVR_REG_BASE+496):
+        R[f"EVR:out{idx}:clk:div"] = {
+            "access": "rw",
+            "addr_width": 0,
+            "base_addr": addr,
+            "data_width": 17, # 1 -> 65536
+            "sign": "unsigned",
+        }
 
     R["EVR:evnt:log"] = {
         "access": "r",
         "addr_width": 8, # 256
-        "base_addr": EVR_REG_BASE+500,
+        "base_addr": EVR_REG_BASE+600,
         "data_width": 32,
         "sign": "unsigned",
     }

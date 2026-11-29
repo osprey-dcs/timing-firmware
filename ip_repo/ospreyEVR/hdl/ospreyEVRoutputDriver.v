@@ -33,9 +33,11 @@ module ospreyEVRoutputDriver #(
     input  wire                  sysControlUpdateToggle,
     input  wire                  sysDelayCountUpdateToggle,
     input  wire                  sysWidthCountUpdateToggle,
+    input  wire                  sysClkDividerUpdateToggle,
     input  wire [DATA_WIDTH-1:0] sysControlUpdateData,
     input  wire [DATA_WIDTH-1:0] sysDelayCountUpdateData,
     input  wire [DATA_WIDTH-1:0] sysWidthCountUpdateData,
+    input  wire [DATA_WIDTH-1:0] sysClkDividerUpdateData,
 
     input  wire evrClk,
     input  wire evrBitClk,
@@ -53,6 +55,8 @@ module ospreyEVRoutputDriver #(
 (*MARK_DEBUG=DEBUG*) wire [DATA_WIDTH-1:0] evrControl;
 wire [DATA_WIDTH-1:0] evrDelayCount;
 wire [DATA_WIDTH-1:0] evrWidthCount;
+wire [DATA_WIDTH-1:0] evrClkDividerExpire;
+wire                  evrClkDividerExpireUpdate;
 ospreyEVRoutputDriverClockCrossing #(.DATA_WIDTH(DATA_WIDTH))
   evrControl_i (
     .evrClk(evrClk),
@@ -71,6 +75,13 @@ ospreyEVRoutputDriverClockCrossing #(.DATA_WIDTH(DATA_WIDTH))
     .sysUpdateToggle_a(sysWidthCountUpdateToggle),
     .sysData(sysWidthCountUpdateData),
     .evrData(evrWidthCount));
+    ospreyEVRoutputDriverClockCrossing #(.DATA_WIDTH(DATA_WIDTH))
+  evrClkDivider_i (
+    .evrClk(evrClk),
+    .sysUpdateToggle_a(sysClkDividerUpdateToggle),
+    .sysData(sysClkDividerUpdateData),
+    .evrUpdateToggle(evrClkDividerExpireUpdate),
+    .evrData(evrClkDividerExpire));
 
 ///////////////////////////////////////////////////////////////////////////////
 localparam SRCSEL_WIDTH = 3;
@@ -79,6 +90,7 @@ localparam SRCSEL_ZERO     = 3'd0,
            SRCSEL_LATCH    = 3'd2,
            SRCSEL_DBUS     = 3'd3,
            SRCSEL_EXTERNAL = 3'd4,
+           SRCSEL_CLKDIV = 3'd5,
            SRCSEL_CLOCK    = 3'd6,
            SRCSEL_ONE      = 3'd7;
 
@@ -92,6 +104,20 @@ wire [SRCSEL_WIDTH-1:0] srcSel     = evrControl[16+:SRCSEL_WIDTH];
 (*MARK_DEBUG=DEBUG*) wire delayCounterDone = delayCounter[DATA_WIDTH];
 (*MARK_DEBUG=DEBUG*) reg [DATA_WIDTH:0] widthCounter = 0;
 (*MARK_DEBUG=DEBUG*) wire widthCounterDone = widthCounter[DATA_WIDTH];
+
+wire [15:0] evrClkDividerExpireH = evrClkDividerExpire[0+:16],
+            evrClkDividerExpireL = evrClkDividerExpire[16+:16];
+reg clkdivOut = 0;
+reg [15:0] clkdivCounter = 0;
+
+wire clkdivReset = evrClkDividerExpireUpdate || evrActionIn;
+always @(posedge evrClk) begin
+    clkdivCounter <= clkdivCounter - 1;
+    if(clkdivCounter==0 || clkdivReset) begin
+        clkdivCounter <= clkdivOut ? evrClkDividerExpireL : evrClkDividerExpireH;
+        clkdivOut <= clkdivReset ? 1'b1 : !clkdivOut;
+    end
+end
 
 /*
  * Additional sources
@@ -114,7 +140,9 @@ always @* begin
           {SERDES_FACTOR-1{1'b0}},
           {SERDES_FACTOR-1{1'b1}}
         };
-
+    end
+    SRCSEL_CLKDIV: begin
+      idleSrc = {SERDES_FACTOR{clkdivOut}};
     end
     default:         idleSrc = {SERDES_FACTOR{1'b0}};
     endcase
@@ -277,14 +305,14 @@ module ospreyEVRoutputDriverClockCrossing #(parameter DATA_WIDTH = -1) (
     input  wire                   evrClk,
     input  wire                   sysUpdateToggle_a,
     input  wire [ DATA_WIDTH-1:0] sysData,
+    output wire                   evrUpdateToggle,
     output reg  [ DATA_WIDTH-1:0] evrData = 0);
-(*ASYNC_REG="true"*) reg evrUpdateToggle_m = 0;
-reg evrUpdateToggle = 0, evrUpdateToggle_d = 0;
+(*ASYNC_REG="true"*)
+reg [2:0] evrUpdateToggle_m = 0;
+assign evrUpdateToggle = evrUpdateToggle_m[2] != evrUpdateToggle_m[1];
 always @(posedge evrClk) begin
-    evrUpdateToggle_m <= sysUpdateToggle_a;
-    evrUpdateToggle   <= evrUpdateToggle_m;
-    evrUpdateToggle_d <= evrUpdateToggle;
-    if (evrUpdateToggle != evrUpdateToggle_d) begin
+    evrUpdateToggle_m = {evrUpdateToggle_m[1:0], sysUpdateToggle_a};
+    if (evrUpdateToggle) begin
         evrData <= sysData;
     end
 end
