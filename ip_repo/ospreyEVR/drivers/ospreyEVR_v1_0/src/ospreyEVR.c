@@ -29,6 +29,7 @@
 #include <stdint.h>
 #include <xil_io.h>
 #include <xil_printf.h>
+#include <xparameters.h>
 #include "ospreyEVR.h"
 
 #define printf xil_printf
@@ -86,6 +87,21 @@
 #define REG_OFFSET_PULSE_DELAY     (10*4)
 // Delay after rising edge
 #define REG_OFFSET_PULSE_WIDTH     (11*4)
+// Distributed buffer control/status
+// Status:
+//    [15:0] - received packet size
+//      [16] - packet reception error
+//      [17] - packet larger than buffer
+//      [18] - packet arrived while processor owns memory
+//      [19] - packet received
+// Control:
+//      [31] - Acknowledge packet reception (hand memory back to firmware)
+#define REG_OFFSET_DBUF_CSR        (12*4)
+// ClkDivider division factor
+//   [31:16] - # of ticks low  (0 -> 1 tick)
+//    [15:0] - # of ticks high (0 -> 1 tick)
+#define REG_OFFSET_CLKDIV       (13*4)
+#define DBUF_OFFSET                0x8000
 
 #define FIFO_EVENT_EVENT_PENDING 0x80000000
 #define FIFO_EVENT_FIFO_OVERFLOW 0x40000000
@@ -93,11 +109,13 @@
 
 struct evrInfo {
     uint32_t     baseAddr;
+    int          dbufAddrWidth;
     int          outputCount;
     unsigned int serdesFactor;
-    uint32_t     source[MAX_OUTPUTS];
+    ospreyEVROutputSource     source[MAX_OUTPUTS];
     uint32_t     delays[MAX_OUTPUTS];
     uint32_t     widths[MAX_OUTPUTS];
+    uint16_t     divider[MAX_OUTPUTS]; // 0 -> 65535
 };
 static struct evrInfo evrInfo;
 
@@ -106,36 +124,61 @@ setOutput(int output)
 {
     uint32_t delay = evrInfo.delays[output];
     uint32_t width = evrInfo.widths[output];
-    int mask = (1 << evrInfo.serdesFactor) - 1;
-    uint32_t control;
-    int firstWord, lastWord, delayCounter, widthCounter;
-    uint32_t remainingWidth;
-    int leadingZeros, trailingOnes;
+    uint32_t mask = (1 << evrInfo.serdesFactor) - 1;
 
     if (width < evrInfo.serdesFactor) width = evrInfo.serdesFactor;
-    delayCounter = delay / evrInfo.serdesFactor;
-    leadingZeros = delay % evrInfo.serdesFactor;
-    remainingWidth = width - (evrInfo.serdesFactor - leadingZeros);
-    trailingOnes = remainingWidth % evrInfo.serdesFactor;
-    widthCounter = remainingWidth / evrInfo.serdesFactor;
-    firstWord = (mask << leadingZeros) & mask;
-    lastWord = mask >> (evrInfo.serdesFactor - trailingOnes);
-    control = (evrInfo.source[output]<<16) | (lastWord<<8) | firstWord;
+    uint32_t leadingZeros = delay % evrInfo.serdesFactor;
+    uint32_t remainingWidth = width - (evrInfo.serdesFactor - leadingZeros);
+
     Xil_Out32(evrInfo.baseAddr + REG_OFFSET_OUTPUT_SELECT, output);
-    Xil_Out32(evrInfo.baseAddr + REG_OFFSET_OUTPUT_CONTROL, control);
-    Xil_Out32(evrInfo.baseAddr + REG_OFFSET_PULSE_DELAY, delayCounter);
-    Xil_Out32(evrInfo.baseAddr + REG_OFFSET_PULSE_WIDTH, widthCounter);
+    ospreyEVROutputSource src = evrInfo.source[output];
+    uint32_t div = evrInfo.divider[output]+1;
+    if(src==ospreyEVROutputClk && div!=1)
+        src--; // use divider
+    {
+        uint32_t firstWord = (mask << leadingZeros) & mask;
+        uint32_t trailingOnes = remainingWidth % evrInfo.serdesFactor;
+        uint32_t lastWord = mask >> (evrInfo.serdesFactor - trailingOnes);
+        uint32_t control = (src<<16) | (lastWord<<8) | firstWord;
+        Xil_Out32(evrInfo.baseAddr + REG_OFFSET_OUTPUT_CONTROL, control);
+    }
+    {
+        uint32_t delayCounter = delay / evrInfo.serdesFactor;
+        Xil_Out32(evrInfo.baseAddr + REG_OFFSET_PULSE_DELAY, delayCounter);
+    }
+    {
+        uint32_t widthCounter = remainingWidth / evrInfo.serdesFactor;
+        Xil_Out32(evrInfo.baseAddr + REG_OFFSET_PULSE_WIDTH, widthCounter);
+    }
+    {
+        uint16_t divL = div>>1u, // /2
+                 divH = divL + (div&1);
+        Xil_Out32(evrInfo.baseAddr + REG_OFFSET_CLKDIV, (divL-1)<<16u | (divH-1));
+        printf("QQ OUT%d src=%d L=%u H=%u\n", output, src, divL, divH);
+    }
 }
 
 int
 ospreyEVRInit(uint32_t baseAddress)
 {
-    uint32_t status;
-    int outputCount;
-    if (!baseAddress) return -1;
+    switch(baseAddress) {
+#if XPAR_OSPREYEVR_NUM_INSTANCES >= 1
+    case XPAR_OSPREYEVR_0_S_AXI_BASEADDR:
+#endif
+#if XPAR_OSPREYEVR_NUM_INSTANCES >= 2
+    case XPAR_OSPREYEVR_1_S_AXI_BASEADDR:
+#endif
+#if XPAR_OSPREYEVR_NUM_INSTANCES > 2
+#  error too many ospreyEVR cores
+#endif
+        break;
+    default:
+        printf("ERROR %s(%08x) invalid addr\n", __func__, (unsigned)baseAddress);
+        return -1;
+    }
     evrInfo.baseAddr = baseAddress;
-    status = ospreyEVRStatus();
-    outputCount = (status & OSPREY_EVR_STATUS_OUTPUT_COUNT_MASK) >>
+    uint32_t status = ospreyEVRStatus();
+    unsigned outputCount = (status & OSPREY_EVR_STATUS_OUTPUT_COUNT_MASK) >>
                                            OSPREY_EVR_STATUS_OUTPUT_COUNT_SHIFT;
     if ((outputCount < 2) || (outputCount > MAX_OUTPUTS)) {
         printf("ERROR: %s invalid outputCount %d\n", __func__, MAX_OUTPUTS);
@@ -144,8 +187,10 @@ ospreyEVRInit(uint32_t baseAddress)
     evrInfo.outputCount = outputCount;
     evrInfo.serdesFactor = (status & OSPREY_EVR_STATUS_SERDES_FACTOR_MASK) >>
                                           OSPREY_EVR_STATUS_SERDES_FACTOR_SHIFT;
-    printf("%s(0x%08x, #out=%u, serdes=%u)\n", __func__, (unsigned)baseAddress,
-           evrInfo.outputCount, evrInfo.serdesFactor);
+    evrInfo.dbufAddrWidth = (status & OSPREY_EVR_STATUS_DBUF_ADDR_WIDTH_MASK) >>
+                                         OSPREY_EVR_STATUS_DBUF_ADDR_WIDTH_SHIFT;
+    printf("%s(0x%08x, #out=%u, serdes=%u dbufW=%u)\n", __func__, (unsigned)baseAddress,
+           evrInfo.outputCount, evrInfo.serdesFactor, evrInfo.dbufAddrWidth);
     return 0;
 }
 
@@ -196,7 +241,7 @@ isValidOutput(int output)
 }
 
 int
-ospreyEVRSelectOutputSource(int output, int source)
+ospreyEVRSelectOutputSource(int output, ospreyEVROutputSource source)
 {
     if (!isValidOutput(output)) return -1;
     evrInfo.source[output] = source;
@@ -223,20 +268,39 @@ ospreyEVRSetPulseWidth(int output, uint32_t width)
 }
 
 int
+ospreyEVRSetClkDivider(int output, uint32_t div)
+{
+    if (!isValidOutput(output)) return -1;
+    if (div==0) div = 1;
+    div--;
+    if(div > 0xffff)
+        div = 0xffff;
+    evrInfo.divider[output] = div;
+    setOutput(output);
+    return 0;
+}
+
+int
+ospreyEVRGetClkDivider(int output)
+{
+    if (!isValidOutput(output)) return -1;
+    return evrInfo.divider[output]+1;
+}
+
+int
 ospreyEVRGetTime(uint32_t *seconds, uint32_t *ticks)
 {
     int status = ospreyEVRStatus();
-    uint32_t s0, s1, t;
     int pass = 0;
     if ((status < 0)
      || ((status&(OSPREY_EVR_STATUS_TIMESTAMP_VALID|OSPREY_EVR_STATUS_LINK_UP))
             != (OSPREY_EVR_STATUS_TIMESTAMP_VALID|OSPREY_EVR_STATUS_LINK_UP))) {
         return -1;
     }
-    s0 = Xil_In32(evrInfo.baseAddr+REG_OFFSET_SECONDS);
+    uint32_t s0 = Xil_In32(evrInfo.baseAddr+REG_OFFSET_SECONDS);
     for (;;) {
-        t = Xil_In32(evrInfo.baseAddr+REG_OFFSET_TICKS);
-        s1 = Xil_In32(evrInfo.baseAddr+REG_OFFSET_SECONDS);
+        uint32_t t = Xil_In32(evrInfo.baseAddr+REG_OFFSET_TICKS);
+        uint32_t s1 = Xil_In32(evrInfo.baseAddr+REG_OFFSET_SECONDS);
         if (s0 == s1) {
             if (seconds) *seconds = s1;
             if (ticks) *ticks = t;
@@ -250,9 +314,8 @@ ospreyEVRGetTime(uint32_t *seconds, uint32_t *ticks)
 int
 ospreyEVRGetFifoEvent(uint32_t *seconds, uint32_t *ticks)
 {
-    uint32_t eventReg;
     if (!evrInfo.baseAddr) return 0;
-    eventReg = Xil_In32(evrInfo.baseAddr+REG_OFFSET_FIFO_EVENT);
+    uint32_t eventReg = Xil_In32(evrInfo.baseAddr+REG_OFFSET_FIFO_EVENT);
     if ((eventReg & FIFO_EVENT_EVENT_PENDING) == 0) {
         if (seconds)
             *seconds = 0;
@@ -267,6 +330,49 @@ ospreyEVRGetFifoEvent(uint32_t *seconds, uint32_t *ticks)
         *ticks = Xil_In32(evrInfo.baseAddr+REG_OFFSET_FIFO_TICKS);
     }
     return eventReg & FIFO_EVENT_EVENT_MASK;
+}
+
+volatile void *
+ospreyEVRDbuf(void)
+{
+return (void *)(evrInfo.baseAddr + DBUF_OFFSET);
+}
+
+int
+ospreyEVRDbufCapacity(void)
+{
+    return 1 << evrInfo.dbufAddrWidth;
+}
+
+static uint32_t
+ospreyEVRDbufStatus(void)
+{
+    return Xil_In32(evrInfo.baseAddr+REG_OFFSET_DBUF_CSR);
+}
+
+int
+ospreyEVRDbufValid(void)
+{
+    uint32_t status = ospreyEVRDbufStatus();
+    if ((ospreyEVRDbufStatus() & OSPREY_EVR_DBUF_STATUS_RX_DONE)) {
+        return status & OSPREY_EVR_DBUF_STATUS_COUNT_MASK;
+    }
+    return 0;
+}
+
+int
+ospreyEVRDbufFault(void)
+{
+    return (ospreyEVRDbufStatus() & (OSPREY_EVR_DBUF_STATUS_RX_OVERRUN  |
+                                     OSPREY_EVR_DBUF_STATUS_RX_OVERFLOW |
+                                     OSPREY_EVR_DBUF_STATUS_RX_ERROR));
+}
+
+void
+ospreyEVRDbufAcknowledge(void)
+{
+    Xil_Out32(evrInfo.baseAddr+REG_OFFSET_DBUF_CSR,
+                                               OSPREY_EVR_DBUF_CSR_ACKNOWLEDGE);
 }
 
 /*
@@ -285,12 +391,14 @@ ospreyEVRGetFifoEvent(uint32_t *seconds, uint32_t *ticks)
 #  define PULSE_DELAY_SIZE MAX_OUTPUTS
 #define F_REG_PULSE_WIDTH_BASE          464
 #  define PULSE_WIDTH_SIZE MAX_OUTPUTS
+#define F_REG_CLKDIV_DIVIDE_BASE     496
+#  define CLKDIV_DIVIDE_SIZE MAX_OUTPUTS
 
 // feed register size must be a power of 2.
 // event fifo has 3 words per entry.  So one word left unused.
 // (1<<8) == 3*85 + 1
-#define F_REG_EVNT_LOG_JUNK           500
-#define F_REG_EVNT_LOG_BASE           501
+#define F_REG_EVNT_LOG_JUNK           600
+#define F_REG_EVNT_LOG_BASE           601
 #  define EVNT_LOG_SIZE (3*85)
 // ... 756
 
@@ -318,6 +426,10 @@ ospreyEVR_FEEDwrite(int offset, uint32_t value)
     }
     case RRANGE(PULSE_WIDTH) {
         ospreyEVRSetPulseWidth(idx, value);
+        return 0;
+    }
+    case RRANGE(CLKDIV_DIVIDE) {
+        ospreyEVRSetClkDivider(idx, value);
         return 0;
     }
     case OSPREYEVR_FEED_LIMIT...0xffff: // cause compiler error on overlap
@@ -372,6 +484,9 @@ ospreyEVR_FEEDread(int offset)
     }
     case RRANGE(PULSE_WIDTH) {
         return evrInfo.widths[idx];
+    }
+    case RRANGE(CLKDIV_DIVIDE) {
+        return ospreyEVRGetClkDivider(idx);
     }
     case OSPREYEVR_FEED_LIMIT...0xffff: // cause compiler error on overlap
         break;

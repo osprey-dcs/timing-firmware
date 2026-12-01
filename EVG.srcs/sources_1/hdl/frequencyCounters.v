@@ -26,138 +26,192 @@
  * Multi-input frequency counter
  */
 module frequencyCounters #(
-    parameter CHANNEL_COUNT          = 2,
-    parameter OUTPUT_WIDTH           = 30,
-    parameter CLOCKS_PER_ACQUISITION = 100000000,
-    parameter MUXSEL_WIDTH = (CHANNEL_COUNT==1) ? 1 : $clog2(CHANNEL_COUNT)
-    ) (
-    input                     clk,
-    input [CHANNEL_COUNT-1:0] measuredClocks,
-    input                     acqMarker_a,
+    parameter SYS_FREQ      = 100000000,
+    parameter MAX_MON_FREQ  = 500000000,
+    parameter CHANNEL_COUNT = 2
+)(
+    input  wire        sysClk,
+    input  wire        sysStrobeCSR,
+    input  wire [31:0] sysControl,
+    output wire [31:0] sysStatus,
+    output wire [31:0] sysCurFreq,
 
-    input      [MUXSEL_WIDTH-1:0] channelSelect,
-    output                        useInternalAcqMarker,
-    output reg [OUTPUT_WIDTH-1:0] frequency);
+    // external end of period marker.  aka. pulse-per-second
+    input wire acqDone_a,
+    input wire [CHANNEL_COUNT-1:0] monClks
+);
 
-// Internal acquisition marker
-localparam TICKS_RELOAD = CLOCKS_PER_ACQUISITION - 2;
-localparam TICKS_WIDTH = $clog2(TICKS_RELOAD+1) + 1;
-reg [TICKS_WIDTH-1:0] ticks = TICKS_RELOAD;
-wire acqStrobeInternal = ticks[TICKS_WIDTH-1];
+(*ASYNC_REG="true"*)
+reg [3:0] acqDone_m = 0;
+wire sysAcqDoneExt = acqDone_m[3:2]==2'b01;
 
-// Watchdog to confirm validity of external acquisition marker
-localparam WATCHDOG_RELOAD = ((CLOCKS_PER_ACQUISITION / 10) * 11) - 2;
-localparam WATCHDOG_WIDTH = $clog2(WATCHDOG_RELOAD+1) + 1;
-reg [WATCHDOG_WIDTH-1:0] watchdog = ~0;
-wire watchdogTimeout = watchdog[WATCHDOG_WIDTH-1];
-assign useInternalAcqMarker = watchdogTimeout;
+always @(posedge sysClk)
+    acqDone_m <= {acqDone_m[2:0], acqDone_a};
 
-// Acquisition marker
-(*ASYNC_REG="true"*) reg acqMarker_m;
-reg acqMarker_d0, acqMarker_d1, acqStrobeExternal;
-reg acqStrobe = 0, acqPhase = 0;
+// sanity check ext. PPS against sysClk
+localparam ACQWD_TIMEOUT = SYS_FREQ/100*105; // period + 5%
+reg [$clog2(ACQWD_TIMEOUT)-1:0] acqWd = 0;
+wire acqWdExpire = acqWd==0;
 
-// Accumulate counts from selected channel
-localparam GRAY_WIDTH = 4;
-function [3:0] GrayToBinary (input [3:0] gray); begin
-    GrayToBinary[3] = gray[3];
-    GrayToBinary[2] = gray[3] ^ gray[2];
-    GrayToBinary[1] = gray[3] ^ gray[2] ^ gray[1];
-    GrayToBinary[0] = gray[3] ^ gray[2] ^ gray[1] ^ gray[0];
-end
-endfunction
-reg [MUXSEL_WIDTH-1:0] acqSelect = 0;
-reg [MUXSEL_WIDTH-1:0] acqSelect_d0 = -1, acqSelect_d1 = -1, acqSelect_g = -1;
-wire [(CHANNEL_COUNT*GRAY_WIDTH)-1:0] grays_m;
-reg [GRAY_WIDTH-1:0] grayMux, binary_d0, binary_d1, diff;
-reg diff_valid = 1'b0;
-wire [GRAY_WIDTH-1:0] diff_next = diff_valid ? diff : 0;
-reg [OUTPUT_WIDTH-1:0] accumulator;
-reg [OUTPUT_WIDTH-1:0] frequencies [0:CHANNEL_COUNT-1];
-
-// Code common to all channels
-always @(posedge clk) begin
-    // Maintain internal acquisition marker
-    if (acqStrobeInternal) begin
-        ticks <= TICKS_RELOAD;
-    end
-    else begin
-        ticks <= ticks - 1;
-    end
-
-    // Sample asynchronous external acquisition marker
-    acqMarker_m  <= acqMarker_a;
-    acqMarker_d0 <= acqMarker_m;
-    acqMarker_d1 <= acqMarker_d0;
-    acqStrobeExternal <= acqMarker_d0 && !acqMarker_d1;
-
-    // Maintain watchdog
-    if (acqStrobeExternal) begin
-        watchdog <= WATCHDOG_RELOAD;
-    end
-    else if (!watchdogTimeout) begin
-        watchdog <= watchdog - 1;
-    end
-
-    // Generate acquisition marker strobe
-    acqStrobe <= useInternalAcqMarker ? acqStrobeInternal : acqStrobeExternal;
-
-    // Count measured clocks
-    grayMux <= grays_m[acqSelect*GRAY_WIDTH+:GRAY_WIDTH];
-    acqSelect_g <= acqSelect;
-
-    binary_d0 <= GrayToBinary(grayMux);
-    acqSelect_d0 <= acqSelect_g;
-
-    binary_d1 <= binary_d0;
-    acqSelect_d1 <= acqSelect_d0;
-
-    diff <= binary_d0 - binary_d1;
-    diff_valid <= acqSelect_d0 == acqSelect_d1; // avoid counting across acqSelect change
-
-    if (acqStrobe) begin
-        accumulator <= diff_next;
-        acqPhase <= !acqPhase;
-        if (acqPhase) begin
-            frequencies[acqSelect] <= accumulator;
-            if (acqSelect == (CHANNEL_COUNT-1)) begin
-                acqSelect <= 0;
-            end
-            else begin
-                acqSelect <= acqSelect + 1;
-            end
-        end
-    end
-    else begin
-        accumulator <= accumulator + diff_next;
-    end
-
-    // Emit selected value
-    frequency <= frequencies[channelSelect];
+always @(posedge sysClk) begin
+    if(!acqWdExpire)
+        acqWd <= acqWd - 1;
+    if(sysAcqDoneExt)
+        acqWd <= ACQWD_TIMEOUT-1;
 end
 
-// Per-channel code
-function [3:0] BinaryToGray (input [3:0] binary);
-    BinaryToGray = binary ^ {1'b0, binary[3:1]};
-endfunction
+// fallback to internal marker
+reg [$clog2(SYS_FREQ)-1:0] acqSelf = SYS_FREQ-1;
+wire acqAcqDoneInt = acqSelf==0;
+
+always @(posedge sysClk) begin
+    acqSelf <= acqSelf-1;
+    if(sysAcqDoneExt || acqAcqDoneInt)
+        acqSelf <= SYS_FREQ-1;
+end
+
+wire acqDone = acqWdExpire ? acqAcqDoneInt : sysAcqDoneExt;
+
+localparam FREQ_W = $clog2(MAX_MON_FREQ);
+
+reg [CHANNEL_COUNT-1:0] sysBlank = 0;
+wire [CHANNEL_COUNT-1:0] sysInValid;
+wire [FREQ_W-1:0] sysFreq [0:CHANNEL_COUNT-1];
+
+generate
+genvar i;
+for(i=0; i<CHANNEL_COUNT; i=i+1) begin : perMon
+    freqMon #(
+        .MAX_MON_FREQ(MAX_MON_FREQ)
+    ) fm (
+        .sysClk(sysClk),
+        .sysBlank(sysBlank[i]),
+        .sysAcqDone(acqDone),
+        .sysInValid(sysInValid[i]),
+        .sysFreq(sysFreq[i]),
+        .monClk(monClks[i])
+    );
+end
+endgenerate
+
+// system bus
+localparam CH_WIDTH = $clog2(CHANNEL_COUNT);
+reg  [CH_WIDTH-1:0] chanSel = 0;
+wire [CH_WIDTH-1:0] chanSelNextReq = sysControl[0+:CH_WIDTH];
+wire [CH_WIDTH-1:0] chanSelLast = CHANNEL_COUNT-1;
+// allow write of 0xff then read back to discover channel count
+wire [CH_WIDTH-1:0] chanSelNext = chanSelNextReq > chanSelLast ? chanSelLast : chanSelNextReq;
+
+assign sysStatus = {
+    acqWdExpire,
+    {32-1-CH_WIDTH{1'b0}},
+    chanSel
+};
+assign sysCurFreq = {
+    sysInValid[chanSel],
+    {32-1-FREQ_W{1'b0}},
+    sysFreq[chanSel]
+};
+
+always @(posedge sysClk) begin
+    if(sysStrobeCSR) begin
+        chanSel <= chanSelNext;
+        sysBlank[chanSelNext] <= sysControl[31];
+    end
+end
+
+endmodule
+
+// monitor a single clock
+module freqMon #(
+    parameter MAX_MON_FREQ = 500000000
+) (
+    input wire                            sysClk,
+    input wire                            sysBlank,
+    input wire                            sysAcqDone,
+    output reg                            sysInValid = 1,
+    output reg [$clog2(MAX_MON_FREQ)-1:0] sysFreq = 0,
+    input wire                            monClk
+);
+
+localparam WFREQ = $clog2(MAX_MON_FREQ);
+// max. number of monClk ticks countable per sysClk tick
+localparam NSAMP = 16;
+localparam WSAMP = $clog2(NSAMP);
+
+reg blank = 1;
+reg [WFREQ-1:0] accum = 0;
+wire [WFREQ-1:0] accumPrev = sysAcqDone ? 0 : accum;
+
+// Minimal Gray counter updating at measured clock rate
+// sample across to sysClk domain and accumulate differences
+reg [WSAMP-1:0] monCount_g = 0;
+(*ASYNC_REG="true"*)
+reg [WSAMP-1:0] sysCount_g [0:1];
+reg [WSAMP-1:0] sysCountPrev = 0;
+wire [WSAMP-1:0] sysCountCur;
+wire [WFREQ-1:0] sysCountDiff = {
+    {WFREQ-WSAMP{1'b0}},
+    sysCountCur - sysCountPrev
+};
+
+initial begin
+    sysCount_g[0] <= 0;
+    sysCount_g[1] <= 0;
+end
+
+gray2bin #(.N(WSAMP)) sys_g2b (.G(sysCount_g[1]),.B(sysCountCur));
+
+always @(posedge sysClk)
+begin
+    sysCount_g[0] <= monCount_g;
+    sysCount_g[1] <= sysCount_g[0];
+
+    sysCountPrev <= sysCountCur;
+    accum <= accumPrev + sysCountDiff;
+
+    if(sysAcqDone) begin
+        sysFreq <= accum;
+        sysInValid <= blank;
+        blank <= 0;
+    end
+
+    if(sysBlank) begin
+        // mark previous and current accumulations as invalid (eg. input known to have changed)
+        sysInValid <= 1;
+        blank <= 1;
+        sysFreq <= 0;
+    end
+end
+
+wire [WSAMP-1:0] monCount_b;
+wire [WSAMP-1:0] monCount_b1 = monCount_b + 1;
+
+gray2bin #(.N(WSAMP)) mon_g2b (.G(monCount_g),.B(monCount_b));
+
+always @(posedge monClk)
+begin
+    // G <= B2G(G2B(G)+1)
+    monCount_g <= monCount_b1 ^ {1'b0, monCount_b1[WSAMP-1:1]};
+end
+
+endmodule
+
+// variable width gray code to binary
+module gray2bin #(
+    parameter N = 32
+)(
+    input wire [N-1:0] G,
+    output wire [N-1:0] B
+);
+
+assign B[N-1] = G[N-1];
 
 genvar i;
 generate
-for (i = 0 ; i < CHANNEL_COUNT ; i = i + 1) begin : freqCountGray
-
-// Minimal 4 bit Gray counter updating at measured clock rate
-reg [3:0] gray = 0;
-(*ASYNC_REG="true"*) reg  [3:0] gray_m;
-always @(posedge measuredClocks[i]) begin
-    gray <= BinaryToGray(GrayToBinary(gray) + 1);
-end
-
-// Get Gray counter to system clock domain
-always @(posedge clk) begin
-    gray_m <= gray;
-end
-assign grays_m[i*GRAY_WIDTH+:GRAY_WIDTH] = gray_m;
-
+for(i=0; i < N-1; i = i + 1) begin : grayBit
+    assign B[i] = G[i] ^ B[i+1];
 end
 endgenerate
+
 endmodule

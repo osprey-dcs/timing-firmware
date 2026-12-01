@@ -134,10 +134,10 @@ endtask
 
 task test_timer;
 begin
-    axi.write(evg.REG_IDX_TIMER_CONFIG_BASE*4 + (0<<3) + 4, 32'h0000000b); // load countdown
-    axi.read (evg.REG_IDX_TIMER_CONFIG_BASE*4 + (0<<3) + 4, 32'h0000000b);
-    axi.write(evg.REG_IDX_TIMER_CONFIG_BASE*4 + (0<<3) + 0, 32'h00000064); // event 100
-    axi.read (evg.REG_IDX_TIMER_CONFIG_BASE*4 + (0<<3) + 0, 32'h00000064);
+    axi.write(evg.REG_IDX_TIMER_DIV_BASE*4 + (0<<2), 32'h0000000b); // load countdown
+    axi.read (evg.REG_IDX_TIMER_DIV_BASE*4 + (0<<2), 32'h0000000b);
+    axi.write(evg.REG_IDX_TIMER_EVENT_BASE*4 + (0<<2), 32'h00000064); // event 100
+    axi.read (evg.REG_IDX_TIMER_EVENT_BASE*4 + (0<<2), 32'h00000064);
     axi.write(evg.REG_IDX_TIMER_CSR*4, 32'h00000003); // start timer 0
 
     `assert_eq(evg.timerTriggerEnables, 2'b01);
@@ -145,19 +145,19 @@ begin
     waitForEvent(8'h64);
 
     axi.write(evg.REG_IDX_TIMER_CSR*4, 32'h00000001); // stop timer 0
-    axi.write(evg.REG_IDX_TIMER_CONFIG_BASE*4 + (0<<3) + 4, 32'h00000008); // load countdown
-    axi.write(evg.REG_IDX_TIMER_CONFIG_BASE*4 + (0<<3) + 0, 32'h00000065); // event 101
+    axi.write(evg.REG_IDX_TIMER_DIV_BASE*4 + (0<<2), 32'h00000008); // load countdown
+    axi.write(evg.REG_IDX_TIMER_EVENT_BASE*4 + (0<<2), 32'h00000065); // event 101
     axi.write(evg.REG_IDX_TIMER_CSR*4, 32'h00000003); // start timer 0
     `assert_eq(evg.timerTriggerEnables, 2'b01);
     `assert_eq(evg.timerEventCodes, 16'h0065);
     waitForEvent(8'h65);
 
-    axi.write(evg.REG_IDX_TIMER_CONFIG_BASE*4 + (0<<3) + 0, 32'h00000066); // event 102
+    axi.write(evg.REG_IDX_TIMER_EVENT_BASE*4 + (0<<2), 32'h00000066); // event 102
     waitForEvent(8'h66);
 
     axi.write(evg.REG_IDX_TIMER_CSR*4, 32'h00000001); // stop timer 0
-    axi.write(evg.REG_IDX_TIMER_CONFIG_BASE*4 + (0<<3) + 0, 32'h00000000); // clear event
-    axi.write(evg.REG_IDX_TIMER_CONFIG_BASE*4 + (0<<3) + 4, 32'hffffffff); // load countdown
+    axi.write(evg.REG_IDX_TIMER_EVENT_BASE*4 + (0<<2), 32'h00000000); // clear event
+    axi.write(evg.REG_IDX_TIMER_DIV_BASE*4 + (0<<2), 32'hffffffff); // load countdown
     `assert_eq(evg.timerTriggerEnables, 2'b00);
     `assert_eq(evg.timerEventCodes, 16'h0000);
     `assert_eq(evg.timerRequester[0].timerInitVal, 32'hffffffff);
@@ -321,8 +321,8 @@ begin
 
     // configure timer 0
     axi.write(evg.REG_IDX_TIMER_CSR*4, 32'h00000001); // stop timer 0
-    axi.write(evg.REG_IDX_TIMER_CONFIG_BASE*4 + (0<<3) + 4, 32'h0000000b); // load countdown
-    axi.write(evg.REG_IDX_TIMER_CONFIG_BASE*4 + (0<<3) + 0, 32'h00000000); // event 0
+    axi.write(evg.REG_IDX_TIMER_DIV_BASE*4 + (0<<2), 32'h0000000b); // load countdown
+    axi.write(evg.REG_IDX_TIMER_EVENT_BASE*4 + (0<<2), 32'h00000000); // event 0
 
     axi.write(evg.REG_IDX_CSR*4, 32'h20000001); // set bank 0 trigger on timer 0
 

@@ -4,7 +4,7 @@
     "xci_name": "bd_ospreyEVG_0_3",
     "cell_name": "ospreyEVG",
     "component_reference": "ospreydcs.com:user:ospreyEVG:1.0",
-    "ip_revision": "36",
+    "ip_revision": "37",
     "gen_directory": "../../../../../../EVG.gen/sources_1/bd/bd/ip/bd_ospreyEVG_0_3",
     "parameters": {
       "component_parameters": {
@@ -18,9 +18,9 @@
         "RX_COUNT": [ { "value": "8", "value_src": "user", "resolve_type": "user", "format": "long", "usage": "all" } ],
         "INPUT_COUNT": [ { "value": "16", "value_src": "user", "resolve_type": "user", "format": "long", "usage": "all" } ],
         "DEBUG": [ { "value": "false", "value_src": "user", "resolve_type": "user", "format": "bool", "usage": "all" } ],
-        "C_S_AXI_FREQ_HZ": [ { "value": "100000000", "resolve_type": "user", "format": "long", "usage": "all" } ],
-        "C_S_AXI_ADDR_WIDTH": [ { "value": "16", "value_src": "user", "resolve_type": "user", "format": "long", "usage": "all" } ],
-        "C_S_AXI_DATA_WIDTH": [ { "value": "32", "resolve_type": "user", "format": "long", "usage": "all" } ],
+        "C_S_AXI_FREQ_HZ": [ { "value": "100000000", "value_src": "propagated", "value_permission": "bd", "resolve_type": "user", "format": "long", "usage": "all" } ],
+        "C_S_AXI_ADDR_WIDTH": [ { "value": "16", "value_src": "user", "value_permission": "bd", "resolve_type": "user", "format": "long", "usage": "all" } ],
+        "C_S_AXI_DATA_WIDTH": [ { "value": "32", "value_src": "propagated", "value_permission": "bd", "resolve_type": "user", "format": "long", "usage": "all" } ],
         "DEBUG_DBUF": [ { "value": "true", "value_src": "user", "resolve_type": "user", "format": "bool", "usage": "all" } ],
         "DBUF_COUNT": [ { "value": "1", "resolve_type": "user", "format": "long", "usage": "all" } ],
         "DBUF_CAPACITY": [ { "value": "2048", "resolve_type": "user", "format": "long", "usage": "all" } ]
@@ -52,7 +52,7 @@
       },
       "runtime_parameters": {
         "IPCONTEXT": [ { "value": "IP_Integrator" } ],
-        "IPREVISION": [ { "value": "36" } ],
+        "IPREVISION": [ { "value": "37" } ],
         "MANAGED": [ { "value": "TRUE" } ],
         "OUTPUTDIR": [ { "value": "../../../../../../EVG.gen/sources_1/bd/bd/ip/bd_ospreyEVG_0_3" } ],
         "SELECTEDSIMMODEL": [ { "value": "" } ],
@@ -194,7 +194,7 @@
           "address_blocks": {
             "S_AXI_reg": {
               "base_address": "0",
-              "range": "4096",
+              "range": "65536",
               "usage": "register",
               "parameters": {
                 "OFFSET_BASE_PARAM": [ { "value": "C_S_AXI_BASEADDR" } ],

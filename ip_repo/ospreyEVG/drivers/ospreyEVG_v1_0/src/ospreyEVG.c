@@ -51,7 +51,9 @@
 #define REG_LATENCY_STATUS     (12*4)
 #define REG_HW_TRIGGER_COUNT   (13*4)
 #define REG_PPS_MONITOR        (14*4)
-#define REG_TIMER_CONFIG_BASE  (16*4)
+#define REG_TIMER_EVENT(N)     ((0x10+(N))*4)
+#define REG_TIMER_DIV(N)       ((0x18+(N))*4)
+#define REG_TIMER_COUNTER(N)   ((0x20+(N))*4)
 #define DBUF_OFFSET            0x8000
 
 // REG_CSR
@@ -262,8 +264,7 @@ ospreyEVGSetTimerEvent(int timerIndex, int evCode)
     if ((evCode <= 0) || (evCode > 255)) return -2;
     if ((timerIndex < 0) || (timerIndex >= evgInfo.conf.timerCount)) return -3;
     evgInfo.timers[timerIndex].code = evCode;
-    Xil_Out32(evgInfo.baseAddr + REG_TIMER_CONFIG_BASE +
-                                                   (timerIndex<<3) + 0, evCode);
+    Xil_Out32(evgInfo.baseAddr + REG_TIMER_EVENT(timerIndex), evCode);
     return 0;
 }
 
@@ -272,7 +273,7 @@ int ospreyEVGGetTimerEvent(int timerIndex)
 {
     if (!evgInfo.baseAddr) return -1;
     if ((timerIndex < 0) || (timerIndex >= evgInfo.conf.timerCount)) return -3;
-    return Xil_In32(evgInfo.baseAddr + REG_TIMER_CONFIG_BASE + (timerIndex<<3) + 0);
+    return Xil_In32(evgInfo.baseAddr + REG_TIMER_EVENT(timerIndex));
 }
 
 int
@@ -283,9 +284,16 @@ ospreyEVGSetTimerDivisor(int timerIndex, uint32_t divisor)
     if ((timerIndex < 0) || (timerIndex >= evgInfo.conf.timerCount)) return -3;
     evgInfo.timers[timerIndex].divisor = divisor;
     // divisor-2 accounts of over-count due to use of underflow as reset condition.
-    Xil_Out32(evgInfo.baseAddr + REG_TIMER_CONFIG_BASE +
-                                              (timerIndex<<3) + 4, divisor - 2);
+    Xil_Out32(evgInfo.baseAddr + REG_TIMER_DIV(timerIndex), divisor - 2);
     return 0;
+}
+
+uint8_t ospreyEVGGetTimerCount(int timerIndex)
+{
+    if (!evgInfo.baseAddr) return -1;
+    if ((timerIndex < 0) || (timerIndex >= evgInfo.conf.timerCount)) return -3;
+
+    return Xil_In32(evgInfo.baseAddr + REG_TIMER_COUNTER(timerIndex));
 }
 
 static
@@ -295,7 +303,7 @@ ospreyEVGGetTimerDivisor(int timerIndex, uint32_t *divisor)
     if (!evgInfo.baseAddr) return -1;
     if (!divisor) return -2;
     if ((timerIndex < 0) || (timerIndex >= evgInfo.conf.timerCount)) return -3;
-    *divisor = Xil_In32(evgInfo.baseAddr + REG_TIMER_CONFIG_BASE + (timerIndex<<3) + 4);
+    *divisor = Xil_In32(evgInfo.baseAddr + REG_TIMER_DIV(timerIndex));
     return 0;
 }
 
@@ -554,6 +562,8 @@ ospreyEVGDbufSend(int dbufIndex, int size)
 #  define TIMER_EVENT_SIZE                TIMER_CAPACITY
 #define F_REG_TIMER_DIVISOR_BASE          120
 #  define TIMER_DIVISOR_SIZE              TIMER_CAPACITY
+#define F_REG_TIMER_COUNTER_BASE          128
+#  define TIMER_COUNTER_SIZE              TIMER_CAPACITY
 #define F_REG_HWTRIGGER_EVENT_BASE        140
 #  define HWTRIGGER_EVENT_SIZE            2*INPUTS_CAPACITY
 #define F_REG_SEQ_HWTRIGGER_CONFIG_BASE   180
@@ -623,6 +633,7 @@ ospreyEVG_FEEDwrite(int offset, uint32_t value)
             return ospreyEVGSequencerWriteDelay(bank, address, value);
         }
     }
+    case OSPREYEVG_SIZE...0x00ffffff: break; // trigger compile error if _SIZE is too small
     }
     return -1;
 }
@@ -656,6 +667,9 @@ ospreyEVG_FEEDread(int offset)
         ospreyEVGGetTimerDivisor(idx, &value);
         return value;
     }
+    case RRANGE(TIMER_COUNTER) {
+        return ospreyEVGGetTimerCount(idx);
+    }
     case RRANGE(HWTRIGGER_EVENT) {
         int hwTriggerIndex = idx >> 1;
         int edge = idx & 0x1;
@@ -682,6 +696,7 @@ ospreyEVG_FEEDread(int offset)
             return nextCode;
         }
     }
+    case OSPREYEVG_SIZE...0x00ffffff: break; // trigger compile error if _SIZE is too small
     }
     return 0xdeadbeef ^ offset;
 }

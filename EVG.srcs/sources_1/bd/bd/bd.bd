@@ -2951,17 +2951,20 @@
           "ACTION_STROBES_WIDTH": {
             "value": "24"
           },
-          "ACTIVE_LOW_OUTPUTS": {
-            "value": "false"
+          "ACTIVE_LOW_MASK": {
+            "value": "255"
           },
           "DEBUG": {
             "value": "false"
+          },
+          "DISTRIBUTED_BUFFER_ADDR_WIDTH": {
+            "value": "11"
           },
           "HARDWARE_OUTPUT_COUNT": {
             "value": "24"
           },
           "SERDES_FACTOR": {
-            "value": "1"
+            "value": "2"
           }
         }
       }

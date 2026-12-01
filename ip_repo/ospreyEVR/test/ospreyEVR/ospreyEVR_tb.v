@@ -25,25 +25,26 @@ reg  [8:0] nextCode;
 
 reg [23:0] hwInputs = 0;
 wire [23:0] hwOutputs;
-reg [15:0] hwOutputsHist [0:7];
+reg [31:0] hwOutputsHist [0:7];
 
 genvar pin, t;
 for(pin=0; pin<8; pin=pin+1) begin : history
-    for(t=1; t<16; t=t+1)
-        always @(posedge evrClk)
+    for(t=1; t<32; t=t+1)
+        always @(posedge evrClk or negedge evrClk)
             hwOutputsHist[pin][t] <= hwOutputsHist[pin][t-1];
 
-    always @(posedge evrClk)
+    always @(posedge evrClk or negedge evrClk)
         hwOutputsHist[pin][0] <= hwOutputs[pin];
 end
-wire [15:0] hwOutputsHist3 = hwOutputsHist[3];
+wire [31:0] hwOutputsHist3 = hwOutputsHist[3];
 
 wire [23:0] evrActionStrobes;
 
 ospreyEVR_v1_0 #(
+    .DISTRIBUTED_BUFFER_ADDR_WIDTH(11),
     .HARDWARE_OUTPUT_COUNT(24),
-    .SERDES_FACTOR(1),
-    .ACTIVE_LOW_OUTPUTS(0),
+    .SERDES_FACTOR(2),
+    .ACTIVE_LOW_MASK(24'h0),
     .ACTION_STROBES_WIDTH(24)
 ) dut(
     .evrClk(evrClk),
@@ -65,7 +66,7 @@ ospreyEVR_v1_0 #(
     .s_axi_arvalid(ARVALID),
     .s_axi_arready(ARREADY),
     .s_axi_arprot(3'b000),
-    .s_axi_araddr(ARADDR[10:0]),
+    .s_axi_araddr(ARADDR),
     .s_axi_rdata(RDATA),
     .s_axi_rvalid(RVALID),
     .s_axi_rready(RREADY),
@@ -73,7 +74,7 @@ ospreyEVR_v1_0 #(
     .s_axi_awvalid(AWVALID),
     .s_axi_awready(AWREADY),
     .s_axi_awprot(3'b000),
-    .s_axi_awaddr(AWADDR[10:0]),
+    .s_axi_awaddr(AWADDR),
     .s_axi_wvalid(WVALID),
     .s_axi_wready(WREADY),
     .s_axi_wstrb(4'b0000),
@@ -110,9 +111,10 @@ initial begin
 
     start_case("After reset");
     axi.read(4 * dut.REG_INDEX_CSR, {
-        18'h0, // unused
+        14'h0, // unused
+        4'd11, // DISTRIBUTED_BUFFER_ADDR_WIDTH
         1'b0, // ACTIVE_LOW_OUTPUTS
-        4'd1, // SERDES_FACTOR
+        4'd2, // SERDES_FACTOR
         5'd24, // HARDWARE_OUTPUT_COUNT
         4'h0 // status bits
     });
@@ -133,15 +135,15 @@ initial begin
     axi.write(4 * dut.REG_INDEX_TRIGGER_CONTROL, {
         13'hx,
         dut.outputDriver[0].ospreyEVRoutputDriver_i.SRCSEL_ZERO,
-        7'hx, 1'b0, // falling edge
-        7'hx, 1'b1 // rising edge
+        6'hx, 2'b00, // falling edge
+        6'hx, 2'b11 // rising edge
     });
     `assert_eq(hwOutputs, 8'h00);
     axi.write(4 * dut.REG_INDEX_TRIGGER_CONTROL, {
         13'hx,
         dut.outputDriver[0].ospreyEVRoutputDriver_i.SRCSEL_ONE,
-        7'hx, 1'b0, // falling edge
-        7'hx, 1'b1 // rising edge
+        6'hx, 2'b00, // falling edge
+        6'hx, 2'b11 // rising edge
     });
     repeat(4) @(posedge evrClk); // latency...
     `assert_eq(hwOutputs, 8'h02);
@@ -151,8 +153,8 @@ initial begin
     axi.write(4 * dut.REG_INDEX_TRIGGER_CONTROL, {
         13'hx,
         dut.outputDriver[0].ospreyEVRoutputDriver_i.SRCSEL_PULSE,
-        7'hx, 1'b0, // falling edge
-        7'hx, 1'b0 // rising edge
+        6'hx, 2'b00, // falling edge
+        6'hx, 2'b00 // rising edge
     });
     axi.write(4 * dut.REG_INDEX_TRIGGER_DELAY, 32'd0); // delay zero (establish latency)
     axi.write(4 * dut.REG_INDEX_TRIGGER_WIDTH, 32'd3);
@@ -166,8 +168,8 @@ initial begin
         @(posedge evrClk);
     $display("# action bit 3 delay 0");
     repeat(10) @(posedge evrClk); // measure delay relative to strobe, look back 12 ticks
-    $display("X 16'b%b", hwOutputsHist[3]);
-    `assert_eq(hwOutputsHist[3], 16'bxxx0000011100000);
+    $display("X 32'b%b", hwOutputsHist[3]);
+    `assert_eq(hwOutputsHist[3], 32'b00000000000000000111111000000000);
 
     axi.write(4 * dut.REG_INDEX_TRIGGER_DELAY, 32'd2); // delay 2
     axi.write(4 * dut.REG_INDEX_TRIGGER_WIDTH, 32'd3);
@@ -178,14 +180,61 @@ initial begin
         @(posedge evrClk);
     $display("# action bit 3 delay 2");
     repeat(10) @(posedge evrClk);
-    $display("X 16'b%b", hwOutputsHist[3]);
-    `assert_eq(hwOutputsHist[3], 16'bxxx0000000111000);
+    $display("X 32'b%b", hwOutputsHist[3]);
+    `assert_eq(hwOutputsHist[3], 32'b00000000000000000000011111100000);
+
+    $display("# action bit 3 delay 1.5");
+    axi.write(4 * dut.REG_INDEX_TRIGGER_CONTROL, {
+        13'hx,
+        dut.outputDriver[0].ospreyEVRoutputDriver_i.SRCSEL_PULSE,
+        6'hx, 2'b01, // falling edge
+        6'hx, 2'b10 // rising edge
+    });
+    axi.write(4 * dut.REG_INDEX_TRIGGER_WIDTH, 32'd2);
+    @(negedge evrClk);
+    nextCode <= 9'd15;
+    hwOutputsHist[3] <= 16'hx;
+    while(!evrActionStrobes[2])
+        @(posedge evrClk);
+    $display("# action bit 3 delay 1.5");
+    repeat(10) @(posedge evrClk);
+    $display("X 32'b%b", hwOutputsHist[3]);
+    `assert_eq(hwOutputsHist[3], 32'b00000000000000000000111111000000);
 
     start_case("Clear action");
     axi.write(4 * dut.REG_INDEX_ACTION_RAM, {14'hx, 2'b00, 8'd3, 8'd15}); // event 15 read 4th action
     axi.read (4 * dut.REG_INDEX_ACTION_RAM, 32'h00000004);
     axi.write(4 * dut.REG_INDEX_ACTION_RAM, {14'hx, 2'b01, 8'd2, 8'd15}); // event 15 triggers 3rd action
     axi.read (4 * dut.REG_INDEX_ACTION_RAM, 32'h00000000);
+
+    start_case("Clock passthrough");
+    axi.write(4 * dut.REG_INDEX_TRIGGER_CONTROL, {
+        13'hx,
+        dut.outputDriver[0].ospreyEVRoutputDriver_i.SRCSEL_CLOCK,
+        8'hx, // falling edge
+        8'hx // rising edge
+    });
+    repeat(32) @(posedge evrClk);
+    $display("X 32'b%b", hwOutputsHist[3]);
+    `assert_eq(hwOutputsHist[3], 32'b01010101010101010101010101010101);
+
+    start_case("ClkDivider /2");
+    axi.write(4 * dut.REG_INDEX_TRIGGER_CONTROL, {
+        13'hx,
+        dut.outputDriver[0].ospreyEVRoutputDriver_i.SRCSEL_CLKDIV,
+        8'hx, // falling edge
+        8'hx // rising edge
+    });
+    axi.write(4 * dut.REG_INDEX_CLKDIV, {16'd0, 16'd0});
+    repeat(32) @(posedge evrClk);
+    $display("X 32'b%b", hwOutputsHist[3]);
+    `assert_eq(hwOutputsHist[3], 32'b01100110011001100110011001100110);
+
+    start_case("ClkDivider /5");
+    axi.write(4 * dut.REG_INDEX_CLKDIV, {16'd1, 16'd2}); // low 2 ticks, high 3 ticks
+    repeat(32) @(posedge evrClk);
+    $display("X 32'b%b", hwOutputsHist[3]);
+    `assert_eq(hwOutputsHist[3], 32'b11111000011111100001111110000111);
 
     start_case("FIFO");
     axi.write(4 * dut.REG_INDEX_ACTION_RAM, {14'hx, 2'b10, 8'd25, 8'd125}); // event 125 read FIFO action

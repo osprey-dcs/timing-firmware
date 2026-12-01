@@ -34,16 +34,17 @@
 module ospreyEVR_v1_0 #(
     ////////////////////// Application-specific Parameters ///////////////////
     parameter EVGCLK_FREQUENCY   = 125000000,
-    parameter DISTRIBUTED_BUFFER_ADDR_WIDTH = 10,
+    parameter DISTRIBUTED_BUFFER_ADDR_WIDTH = 11,
     parameter HARDWARE_OUTPUT_COUNT         = 24,
     parameter SERDES_FACTOR                 = 8,
     parameter ACTION_STROBES_WIDTH          = 24,
-    parameter ACTIVE_LOW_OUTPUTS            = 0,
+    parameter [HARDWARE_OUTPUT_COUNT-1:0] ACTIVE_LOW_MASK = 0,
+    parameter DEBUG_DBUF                    = "false",
     parameter DEBUG                         = "false",
     ////////////////////// AXI-Lite Boilerplate Parameters ///////////////////
     parameter C_S_AXI_FREQ_HZ    = 100000000,
     parameter C_S_AXI_DATA_WIDTH = 32,
-    parameter C_S_AXI_ADDR_WIDTH = 11
+    parameter C_S_AXI_ADDR_WIDTH = 16
     ) (
     ////////////////////// Application-specific Ports ///////////////////
     /*
@@ -112,21 +113,33 @@ assign s_axi_rresp = 2'b00;
 assign s_axi_bresp = 2'b00;
 
 /*
- * Read side
+ * Read side -- Ensure address remains stable during cycle
  */
+reg  [C_S_AXI_ADDR_WIDTH-1:0] raddrLatch;
+wire [C_S_AXI_ADDR_WIDTH-1:0] raddr = s_axi_arready ? s_axi_araddr : raddrLatch;
+
 always @(posedge s_axi_aclk)
 begin
     if (!s_axi_aresetn) begin
         s_axi_arready <= 1;
         s_axi_rvalid <= 0;
     end
-    else if (s_axi_arvalid && s_axi_arready) begin
-        s_axi_rvalid <= 1;
-        s_axi_arready <= 0;
+    else if (s_axi_arready) begin
+        raddrLatch <= s_axi_araddr;
+        if (s_axi_arvalid) begin
+            s_axi_arready <= 0;
+        end
     end
-    else if (s_axi_rready) begin
-        s_axi_rvalid <= 0;
-        s_axi_arready <= 1;
+    else begin
+        if (s_axi_rvalid) begin
+            if (s_axi_rready) begin
+                s_axi_rvalid <= 0;
+                s_axi_arready <= 1;
+            end
+        end
+        else begin
+            s_axi_rvalid <= 1;
+        end
     end
 end
 
@@ -193,13 +206,17 @@ if ((DISTRIBUTED_BUFFER_ADDR_WIDTH < 9)
  || (DISTRIBUTED_BUFFER_ADDR_WIDTH >= C_S_AXI_ADDR_WIDTH)) begin
     invalid_DISTRIBUTED_BUFFER_ADDR_WIDTH();
 end
+// must match DBUF_OFFSET in ospreyEVR.c
+if (C_S_AXI_ADDR_WIDTH !=16) begin
+    invalid_C_S_AXI_ADDR_WIDTH();
+end
 if ((HARDWARE_OUTPUT_COUNT < 2) || (HARDWARE_OUTPUT_COUNT > 24)) begin
   invalid_HARDWARE_OUTPUT_COUNT();
 end
 if (HARDWARE_OUTPUT_COUNT > ACTION_STROBES_WIDTH) begin
   HARDWARE_OUTPUT_COUNT_must_not_exceed_ACTION_STROBES_WIDTH();
 end
-if ((SERDES_FACTOR!=1) && (SERDES_FACTOR!=4)
+if ((SERDES_FACTOR!=1) && (SERDES_FACTOR!=2) && (SERDES_FACTOR!=4)
  && (SERDES_FACTOR!=6) && (SERDES_FACTOR!=8)) begin
   invalid_SERDES_FACTOR();
 end
@@ -209,7 +226,7 @@ end
 
 /*
  * Extract values from AXI addresses
- * Bottom half of address space (s_axi_awaddr[DISTRIBUTED_BUFFER_ADDR_WIDTH] == 0):
+ * Bottom half of address space (s_axi_awaddr[C_S_AXI_ADDR_WIDTH-1] == 0):
  *     0 to 63   -- Sixteen 32-bit registers
  *   256 to 511  -- Space for four 32-bit registers per hardware output
  * Top half of address space is distributed buffer
@@ -217,8 +234,8 @@ end
 localparam REGSEL_WIDTH = 4;
 wire [REGSEL_WIDTH-1:0] wRegIndex = s_axi_awaddr[2+:REGSEL_WIDTH];
 wire [REGSEL_WIDTH-1:0] rRegIndex = s_axi_araddr[2+:REGSEL_WIDTH];
-wire wAddrIsDBUF = s_axi_awaddr[DISTRIBUTED_BUFFER_ADDR_WIDTH];
-wire rAddrIsDBUF = s_axi_araddr[DISTRIBUTED_BUFFER_ADDR_WIDTH];
+wire wAddrIsDBUF = s_axi_awaddr[C_S_AXI_ADDR_WIDTH-1];
+wire rAddrIsDBUF = s_axi_araddr[C_S_AXI_ADDR_WIDTH-1];
 
 localparam [REGSEL_WIDTH-1:0] REG_INDEX_CSR               = 0,
                               REG_INDEX_RAVEL             = 1,
@@ -231,7 +248,9 @@ localparam [REGSEL_WIDTH-1:0] REG_INDEX_CSR               = 0,
                               REG_INDEX_TRIGGER_SELECT    = 8,
                               REG_INDEX_TRIGGER_CONTROL   = 9,
                               REG_INDEX_TRIGGER_DELAY     = 10,
-                              REG_INDEX_TRIGGER_WIDTH     = 11;
+                              REG_INDEX_TRIGGER_WIDTH     = 11,
+                              REG_INDEX_DBUF_CSR          = 12,
+                              REG_INDEX_CLKDIV         = 13;
 
 /*
  * Hardware output control registers
@@ -243,10 +262,12 @@ reg [OUTPUT_TRIGGER_SEL_WIDTH-1:0] sysOutputDriverSel = 0;
 reg [OUTPUT_TRIGGER_SEL_WIDTH-1:0] sysOutputRavel [0:HARDWARE_OUTPUT_COUNT-1];
 reg [HARDWARE_OUTPUT_COUNT-1:0] sysControlUpdateToggles = 0,
                                 sysDelayCountUpdateToggles = 0,
-                                sysWidthCountUpdateToggles = 0;
+                                sysWidthCountUpdateToggles = 0,
+                                sysClkDividerUpdateToggles = 0;
 reg [C_S_AXI_DATA_WIDTH-1:0] sysControlUpdateData = 0,
                              sysDelayCountUpdateData = 0,
-                             sysWidthCountUpdateData = 0;
+                             sysWidthCountUpdateData = 0,
+                             sysClkDividerUpdateData = 0;
 
 genvar o;
 for(o=0; o<HARDWARE_OUTPUT_COUNT; o=o+1) begin : ravelInit
@@ -256,21 +277,26 @@ end
 /*
  * Distributed buffer readout
  */
-wire [31:0] distributedBufferData = 0;
+wire [31:0] dbufStatus, dbufData;
 
 /*
  * Instantiate core EVR
  */
 wire coreWriteStrobe = (sysWriteStrobe && !wAddrIsDBUF &&
                                            (wRegIndex == REG_INDEX_ACTION_RAM));
-wire [(ACTION_STROBES_WIDTH+2)-1:0] evrRawActions;
+
+
+localparam RAW_STROBE_WIDTH = ACTION_STROBES_WIDTH+2, // width including internal actions
+           //RAW_STROBE_IRQ = ACTION_STROBES_WIDTH,
+           RAW_STROBE_FIFO  = ACTION_STROBES_WIDTH+1;
+wire [RAW_STROBE_WIDTH-1:0] evrRawActions;
 assign evrActionStrobes  = evrRawActions[0+:ACTION_STROBES_WIDTH];
-//wire evrInterruptRequest = evrRawActions[ACTION_STROBES_WIDTH];
-wire evrFifoWriteEnable  = evrRawActions[ACTION_STROBES_WIDTH+1];
+//wire evrInterruptRequest = evrRawActions[STROBE_IRQ];
+wire evrFifoWriteEnable  = evrRawActions[RAW_STROBE_FIFO];
 wire [31:0] sysActionReadback;
 smallEVR #(
     // 2 extra bits for FIFO log and (unused) IRQ
-    .ACTION_WIDTH(ACTION_STROBES_WIDTH+2),
+    .ACTION_WIDTH(RAW_STROBE_WIDTH),
     .DEBUG(DEBUG),
     .TIMESTAMP_WIDTH(64))
   ospreyEVRsmallEVR_i (
@@ -338,17 +364,19 @@ for (i = 0 ; i < HARDWARE_OUTPUT_COUNT ; i = i + 1) begin : outputDriver
     else
         assign dbus = 1'b0;
     ospreyEVRoutputDriver #(
-        .DATA_WIDTH(32),
+        .DATA_WIDTH(C_S_AXI_DATA_WIDTH),
         .SERDES_FACTOR(SERDES_FACTOR),
-        .ACTIVE_LOW_OUTPUTS(ACTIVE_LOW_OUTPUTS),
+        .ACTIVE_LOW_OUTPUTS(ACTIVE_LOW_MASK[i]),
         .DEBUG(DEBUG))
       ospreyEVRoutputDriver_i (
         .sysControlUpdateToggle(sysControlUpdateToggles[idx]),
         .sysDelayCountUpdateToggle(sysDelayCountUpdateToggles[idx]),
         .sysWidthCountUpdateToggle(sysWidthCountUpdateToggles[idx]),
+        .sysClkDividerUpdateToggle(sysClkDividerUpdateToggles[idx]),
         .sysControlUpdateData(sysControlUpdateData),
         .sysDelayCountUpdateData(sysDelayCountUpdateData),
         .sysWidthCountUpdateData(sysWidthCountUpdateData),
+        .sysClkDividerUpdateData(sysClkDividerUpdateData),
         .evrClk(evrClk),
         .evrBitClk(evrBitClk),
         .evrResetSERDES(evrResetSERDES),
@@ -462,10 +490,12 @@ end
 reg [C_S_AXI_DATA_WIDTH-1:0] readData;
 assign s_axi_rdata = readData;
 
-wire        activeLowOutputs = ACTIVE_LOW_OUTPUTS;
+wire  [3:0] dbufAddrWidth = DISTRIBUTED_BUFFER_ADDR_WIDTH;
+wire        activeLowOutputs = 0; // TODO advertise ACTIVE_LOW_MASK
 wire  [3:0] serdesFactor = SERDES_FACTOR;
 wire  [4:0] hwOutputCount = HARDWARE_OUTPUT_COUNT;
-wire [31:0] sysStatus = {{32-1-4-5-4{1'b0}}, 
+wire [31:0] sysStatus = {{32-4-1-4-5-4{1'b0}}, 
+                        dbufAddrWidth,
                         activeLowOutputs,
                         serdesFactor,
                         hwOutputCount,
@@ -498,6 +528,11 @@ always @(posedge s_axi_aclk) begin
             sysWidthCountUpdateToggles[sysOutputDriverSel] <=
                                 !sysWidthCountUpdateToggles[sysOutputDriverSel];
         end
+        REG_INDEX_CLKDIV: begin
+            sysClkDividerUpdateData <= s_axi_wdata;
+            sysClkDividerUpdateToggles[sysOutputDriverSel] <=
+                                !sysClkDividerUpdateToggles[sysOutputDriverSel];
+        end
         default: ;
         endcase
         end
@@ -507,7 +542,7 @@ always @(posedge s_axi_aclk) begin
          */
         if(!s_axi_arvalid || !s_axi_arready) begin
         end else if (rAddrIsDBUF) begin
-            readData <= distributedBufferData;
+            readData <= dbufData;
         end
         else begin
             case (rRegIndex)
@@ -520,6 +555,7 @@ always @(posedge s_axi_aclk) begin
                                                       fifoReadData[64+:8]};
             REG_INDEX_FIFO_SECONDS:      readData <= fifoSeconds;
             REG_INDEX_FIFO_TICKS:        readData <= fifoTicks;
+            REG_INDEX_DBUF_CSR:          readData <= dbufStatus;
             default:                     readData <= 32'hdeadbeef;
             endcase
         end
@@ -533,5 +569,20 @@ always @(posedge s_axi_aclk) begin
         end
     end
 end
+
+tinyEVRdBufCore #(
+    .DISTRIBUTED_BUFFER_ADDRESS_WIDTH(DISTRIBUTED_BUFFER_ADDR_WIDTH),
+    .DEBUG(DEBUG_DBUF))
+  tinyEVRdBufCore (
+    .sysClk(s_axi_aclk),
+    .sysCSRstrobe(s_axi_wready&&!wAddrIsDBUF&&(wRegIndex==REG_INDEX_DBUF_CSR)),
+    .sysGPIO_OUT(s_axi_wdata),
+    .sysStatus(dbufStatus),
+    .sysAddr(raddr[DISTRIBUTED_BUFFER_ADDR_WIDTH-1:0]),
+    .sysData(dbufData),
+    .evrRxClk(evrClk),
+    .evrRxWord(evrRxChars),
+    .evrRxIsK(evrRxCharIsK));
+
 endmodule
 `default_nettype wire

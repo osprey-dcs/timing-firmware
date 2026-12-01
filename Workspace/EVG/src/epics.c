@@ -37,6 +37,7 @@
 #include "iicFPGA.h"
 #include "ioSelect.h"
 #include "localPPS.h"
+#include "frequencyCounters.h"
 #include "mgt.h"
 #include "mgtClkSwitch.h"
 #include "mmcMailbox.h"
@@ -72,10 +73,11 @@ struct LEEPpacket {
 
 #define REG_POWERUP_STATE                   10
 #define REG_LOOP_COUNT                      11
-#define REG_FIRMWARE_BUILD_DATE             20
-#define REG_SOFTWARE_BUILD_DATE             21
-#define REG_FPGA_REBOOT                     30
-#define REG_SECONDS_SINCE_BOOT              40
+#define REG_FIRMWARE_BUILD_DATE             12
+#define REG_SOFTWARE_BUILD_DATE             13
+#define REG_FPGA_REBOOT                     14
+#define REG_SECONDS_SINCE_BOOT              15
+#define F_REG_FREQUENCYCOUNTERS_BASE        16
 #define REG_FMC1_SERIAL_NUMBER              50
 #define REG_FMC2_SERIAL_NUMBER              51
 #define REG_FMC1_PART_NUMBER                54
@@ -122,55 +124,7 @@ struct LEEPpacket {
 #  define MPS_MERGE_SIZE            1000
 
 static int powerUpFlag = 1;
-static int mgtClkSwitch0 = -1; // spoil
 static uint32_t loopCount;
-
-int
-getMgtClkSwitch0(void)
-{
-    return mgtClkSwitch0;
-}
-
-void
-setMgtClkSwitch0(int inputClkIndex)
-{
-    if ((inputClkIndex < 0)
-     || (inputClkIndex > MGT_CLK_SWITCH_INPUT_DISABLE_OUTPUT)) {
-        return;
-    }
-    if (((inputClkIndex == MGT_CLK_SWITCH_INPUT_FMC1_GBTCLK0)
-      || (inputClkIndex == MGT_CLK_SWITCH_INPUT_FMC1_GBTCLK1))
-     && (!(ioSelectStatus() & IOSELECT_STATUS_FMC1_IS_PRESENT))) {
-        printf("WARNING -- Setting MGT clock to FMC1 GBTCLK but "
-               "RF-IN mezzanine card is not present!\n");
-    }
-    if (inputClkIndex != mgtClkSwitch0) {
-        // The MGTs do not react well to having the reference frequency change,
-        // and get stuck in an inoperative state with no status indicating an issue.
-        // So briefly disable the reference to trigger PLL loss of lock.
-        mgtClkSwitchConnectOutputToInput(MGT_CLK_SWITCH_OUTPUT_MGTCLK0,
-                                         MGT_CLK_SWITCH_INPUT_DISABLE_OUTPUT);
-        microsecondSpin(10);
-        mgtClkSwitchConnectOutputToInput(MGT_CLK_SWITCH_OUTPUT_MGTCLK0,
-                                         inputClkIndex);
-        if (debugFlags & DEBUGFLAG_EPICS_WRITE) {
-            printf("Drive MGT clock from ");
-            switch(inputClkIndex) {
-            case MGT_CLK_SWITCH_INPUT_FPGA_REF_CLK0:
-                                                printf("FPGA Ref Clk 0"); break;
-            case MGT_CLK_SWITCH_INPUT_SI570_CLK:
-                                                printf("Marble SI570");   break;
-            case MGT_CLK_SWITCH_INPUT_FMC1_GBTCLK0:
-                                                printf("FMC1 GBTCLK0");   break;
-            case MGT_CLK_SWITCH_INPUT_FMC1_GBTCLK1:
-                                                printf("FMC1 GBTCLK1");   break;
-            default:                   printf("Input %d", inputClkIndex); break;
-            }
-            printf(".\n");
-        }
-        mgtClkSwitch0 = inputClkIndex;
-    }
-}
 
 #define RRANGE(REG) (F_REG_ ## REG ## _BASE) ... (F_REG_ ## REG ## _BASE + REG ## _SIZE - 1): \
     idx = offset - F_REG_ ## REG ## _BASE;
@@ -230,6 +184,9 @@ readReg(int offset)
                                                                        & 0xFFFF;
     case REG_MARBLE_PMOD_INPUTS:  return GPIO_READ(GPIO_IDX_PMOD_FMC_MONITOR)
                                                                           >> 16;
+    case RRANGE(FREQUENCYCOUNTERS) {
+        return frequencyCountersRead(idx);
+    }
     case RRANGE(SI570) {
         return si570Read(idx);
     }
@@ -251,7 +208,7 @@ readReg(int offset)
     case RRANGE(MGTMON) {
         return mgtFetchSysmon(idx);
     }
-    case REG_MARBLE_MGT_REFCLK_SOURCE: return mgtClkSwitch0;
+    case REG_MARBLE_MGT_REFCLK_SOURCE: return getMgtClkSwitch0();
     case REG_MARBLE_PPS_LOCAL_CSR:     return localPPSstatus();
     case RRANGE(MPS_LOCAL) {
         return mpsRead(idx);

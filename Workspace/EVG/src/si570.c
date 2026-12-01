@@ -133,8 +133,8 @@ void si570Write(int addr, uint32_t val)
         if(src==MGT_CLK_SWITCH_INPUT_SI570_CLK)
         {
             // The MGTs do not react well to having the reference frequency change,
-            // and get stuck in an inoperative state with no status indicating an issue.
-            // So whe we are the source, disable while changing freq. to trigger PLL loss of lock.
+            // and may get stuck in an inoperative state with no status indicating an issue.
+            // So when we are the source, disable while changing freq. to trigger PLL loss of lock.
             mgtClkSwitchConnectOutputToInput(MGT_CLK_SWITCH_OUTPUT_MGTCLK0,
                                              MGT_CLK_SWITCH_INPUT_DISABLE_OUTPUT);
         }

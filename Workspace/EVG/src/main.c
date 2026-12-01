@@ -33,6 +33,7 @@
 #include "iicFPGA.h"
 #include "si570.h"
 #include "ioSelect.h"
+#include "frequencyCounters.h"
 #include "mgt.h"
 #include "mgtClkSwitch.h"
 #include "mmcMailbox.h"
@@ -92,6 +93,7 @@ main(void)
 
     xadcInit();
     mgtInit();
+    frequencyCountersInit();
     tftpInit();
     epicsInit();
     ospreyEVGInit(XPAR_OSPREYEVG_S_AXI_BASEADDR);
@@ -102,6 +104,7 @@ main(void)
         epicsCrank();
         clockAdjustScan();
         mgtCrank();
+        frequencyCountersCrank();
         consoleCrank();
         ospreyUDPcrank();
         ospreyTRGOUTcrank();

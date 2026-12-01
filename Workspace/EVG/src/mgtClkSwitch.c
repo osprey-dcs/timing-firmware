@@ -27,8 +27,8 @@
  */
 #include <stdio.h>
 #include <stdint.h>
-#include "epics.h"
 #include "iicFPGA.h"
+#include "ioSelect.h"
 #include "mgtClkSwitch.h"
 #include "systemParameters.h"
 #include "util.h"
@@ -67,7 +67,8 @@ outputEnable(int outputIndex, int enable)
 }
 
 void
-mgtClkSwitchConnectOutputToInput(int outputIndex, int inputIndex)
+mgtClkSwitchConnectOutputToInput(MGT_CLK_SWITCH_OUTPUT outputIndex,
+                                 MGT_CLK_SWITCH_INPUT inputIndex)
 {
     if ((outputIndex < 0) || (outputIndex > 7) ) return;
     if ((inputIndex < 0)
@@ -93,12 +94,6 @@ mgtClkSwitchInit(void)
         outputEnable(outputIndex, 0);
     }
     setMgtClkSwitch0(MGT_CLK_SWITCH_INPUT_FPGA_REF_CLK0);
-    mgtClkSwitchConnectOutputToInput(MGT_CLK_SWITCH_OUTPUT_MGTCLK1,
-                                     MGT_CLK_SWITCH_INPUT_SI570_CLK);
-    mgtClkSwitchConnectOutputToInput(MGT_CLK_SWITCH_OUTPUT_MGTCLK2,
-                                     MGT_CLK_SWITCH_INPUT_FMC2_GBTCLK0);
-    mgtClkSwitchConnectOutputToInput(MGT_CLK_SWITCH_OUTPUT_MGTCLK3,
-                                     MGT_CLK_SWITCH_INPUT_FMC2_GBTCLK1);
 }
 
 void
@@ -121,5 +116,53 @@ mgtClkSwitchShow(void)
         0xF1, 0xF2, 0xF3, 0xF9, 0xFA, 0xFB };
     for (i = 0 ; i < sizeof reg ; i++) {
         printf("%02X %02X\n", reg[i], getReg(reg[i]));
+    }
+}
+
+static MGT_CLK_SWITCH_INPUT mgtClkSwitch0 = -1; // spoil
+
+MGT_CLK_SWITCH_INPUT getMgtClkSwitch0(void)
+{
+    return mgtClkSwitch0;
+}
+
+void
+setMgtClkSwitch0(MGT_CLK_SWITCH_INPUT inputClkIndex)
+{
+    if ((inputClkIndex < 0)
+        || (inputClkIndex > MGT_CLK_SWITCH_INPUT_DISABLE_OUTPUT)) {
+        return;
+    }
+    if (((inputClkIndex == MGT_CLK_SWITCH_INPUT_FMC1_GBTCLK0)
+         || (inputClkIndex == MGT_CLK_SWITCH_INPUT_FMC1_GBTCLK1))
+        && (!(ioSelectStatus() & IOSELECT_STATUS_FMC1_IS_PRESENT))) {
+        printf("WARNING -- Setting MGT clock to FMC1 GBTCLK but "
+               "RF-IN mezzanine card is not present!\n");
+    }
+    if (inputClkIndex != mgtClkSwitch0) {
+        // The MGTs do not react well to having the reference frequency change,
+        // and get stuck in an inoperative state with no status indicating an issue.
+        // So briefly disable the reference to trigger PLL loss of lock.
+        mgtClkSwitchConnectOutputToInput(MGT_CLK_SWITCH_OUTPUT_MGTCLK0,
+                                         MGT_CLK_SWITCH_INPUT_DISABLE_OUTPUT);
+        microsecondSpin(10);
+        mgtClkSwitchConnectOutputToInput(MGT_CLK_SWITCH_OUTPUT_MGTCLK0,
+                                         inputClkIndex);
+        if (debugFlags & DEBUGFLAG_EPICS_WRITE) {
+            printf("Drive MGT clock from ");
+            switch(inputClkIndex) {
+            case MGT_CLK_SWITCH_INPUT_FPGA_REF_CLK0:
+                printf("FPGA Ref Clk 0"); break;
+            case MGT_CLK_SWITCH_INPUT_SI570_CLK:
+                printf("Marble SI570");   break;
+            case MGT_CLK_SWITCH_INPUT_FMC1_GBTCLK0:
+                printf("FMC1 GBTCLK0");   break;
+            case MGT_CLK_SWITCH_INPUT_FMC1_GBTCLK1:
+                printf("FMC1 GBTCLK1");   break;
+            default:                   printf("Input %d", inputClkIndex); break;
+            }
+            printf(".\n");
+        }
+        mgtClkSwitch0 = inputClkIndex;
     }
 }

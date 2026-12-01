@@ -4,31 +4,37 @@
     "xci_name": "bd_ospreyEVR_0_0",
     "cell_name": "ospreyEVR",
     "component_reference": "ospreydcs.com:osprey:ospreyEVR:2.2",
-    "ip_revision": "9",
+    "ip_revision": "12",
     "gen_directory": "../../../../../../EVG.gen/sources_1/bd/bd/ip/bd_ospreyEVR_0_0",
     "parameters": {
       "component_parameters": {
-        "C_S_AXI_DATA_WIDTH": [ { "value": "32", "resolve_type": "user", "format": "long", "enabled": false, "usage": "all" } ],
-        "C_S_AXI_ADDR_WIDTH": [ { "value": "11", "resolve_type": "user", "format": "long", "enabled": false, "usage": "all" } ],
+        "C_S_AXI_DATA_WIDTH": [ { "value": "32", "value_permission": "bd", "resolve_type": "user", "format": "long", "enabled": false, "usage": "all" } ],
+        "C_S_AXI_ADDR_WIDTH": [ { "value": "16", "value_src": "user", "value_permission": "bd", "resolve_type": "user", "format": "long", "enabled": false, "usage": "all" } ],
         "C_S_AXI_BASEADDR": [ { "value": "0xFFFFFFFF", "resolve_type": "user", "format": "bitString", "enabled": false, "usage": "all" } ],
         "C_S_AXI_HIGHADDR": [ { "value": "0x00000000", "resolve_type": "user", "format": "bitString", "enabled": false, "usage": "all" } ],
         "Component_Name": [ { "value": "bd_ospreyEVR_0_0", "resolve_type": "user", "usage": "all" } ],
-        "DISTRIBUTED_BUFFER_ADDR_WIDTH": [ { "value": "10", "resolve_type": "user", "format": "long", "usage": "all" } ],
+        "DISTRIBUTED_BUFFER_ADDR_WIDTH": [ { "value": "11", "value_src": "user", "resolve_type": "user", "format": "long", "usage": "all" } ],
         "DEBUG": [ { "value": "false", "value_src": "user", "resolve_type": "user", "format": "bool", "usage": "all" } ],
         "ACTION_STROBES_WIDTH": [ { "value": "24", "value_src": "user", "resolve_type": "user", "format": "long", "usage": "all" } ],
         "HARDWARE_OUTPUT_COUNT": [ { "value": "24", "value_src": "user", "resolve_type": "user", "format": "long", "usage": "all" } ],
-        "SERDES_FACTOR": [ { "value": "1", "value_src": "user", "resolve_type": "user", "format": "long", "usage": "all" } ],
-        "ACTIVE_LOW_OUTPUTS": [ { "value": "false", "value_src": "user", "resolve_type": "user", "format": "bool", "usage": "all" } ]
+        "SERDES_FACTOR": [ { "value": "2", "value_src": "user", "resolve_type": "user", "format": "long", "usage": "all" } ],
+        "DEBUG_DBUF": [ { "value": "false", "resolve_type": "user", "format": "bool", "usage": "all" } ],
+        "EVGCLK_FREQUENCY": [ { "value": "125000000", "resolve_type": "user", "format": "long", "usage": "all" } ],
+        "C_S_AXI_FREQ_HZ": [ { "value": "100000000", "value_src": "propagated", "value_permission": "bd", "resolve_type": "user", "format": "long", "usage": "all" } ],
+        "ACTIVE_LOW_MASK": [ { "value": "255", "value_src": "user", "resolve_type": "user", "format": "long", "usage": "all" } ]
       },
       "model_parameters": {
         "C_S_AXI_DATA_WIDTH": [ { "value": "32", "resolve_type": "generated", "format": "long", "usage": "all" } ],
-        "C_S_AXI_ADDR_WIDTH": [ { "value": "11", "resolve_type": "generated", "format": "long", "usage": "all" } ],
-        "DISTRIBUTED_BUFFER_ADDR_WIDTH": [ { "value": "10", "resolve_type": "generated", "format": "long", "usage": "all" } ],
+        "C_S_AXI_ADDR_WIDTH": [ { "value": "16", "resolve_type": "generated", "format": "long", "usage": "all" } ],
+        "DISTRIBUTED_BUFFER_ADDR_WIDTH": [ { "value": "11", "resolve_type": "generated", "format": "long", "usage": "all" } ],
         "DEBUG": [ { "value": "false", "resolve_type": "generated", "usage": "all" } ],
         "ACTION_STROBES_WIDTH": [ { "value": "24", "resolve_type": "generated", "format": "long", "usage": "all" } ],
         "HARDWARE_OUTPUT_COUNT": [ { "value": "24", "resolve_type": "generated", "format": "long", "usage": "all" } ],
-        "SERDES_FACTOR": [ { "value": "1", "resolve_type": "generated", "format": "long", "usage": "all" } ],
-        "ACTIVE_LOW_OUTPUTS": [ { "value": "false", "resolve_type": "generated", "format": "bool", "usage": "all" } ]
+        "SERDES_FACTOR": [ { "value": "2", "resolve_type": "generated", "format": "long", "usage": "all" } ],
+        "DEBUG_DBUF": [ { "value": "false", "resolve_type": "generated", "usage": "all" } ],
+        "EVGCLK_FREQUENCY": [ { "value": "125000000", "resolve_type": "generated", "format": "long", "usage": "all" } ],
+        "C_S_AXI_FREQ_HZ": [ { "value": "100000000", "resolve_type": "generated", "format": "long", "usage": "all" } ],
+        "ACTIVE_LOW_MASK": [ { "value": "255", "resolve_type": "generated", "format": "long", "usage": "all" } ]
       },
       "project_parameters": {
         "ARCHITECTURE": [ { "value": "kintex7" } ],
@@ -45,7 +51,7 @@
       },
       "runtime_parameters": {
         "IPCONTEXT": [ { "value": "IP_Integrator" } ],
-        "IPREVISION": [ { "value": "9" } ],
+        "IPREVISION": [ { "value": "12" } ],
         "MANAGED": [ { "value": "TRUE" } ],
         "OUTPUTDIR": [ { "value": "../../../../../../EVG.gen/sources_1/bd/bd/ip/bd_ospreyEVR_0_0" } ],
         "SELECTEDSIMMODEL": [ { "value": "" } ],
@@ -75,7 +81,7 @@
         "s_axi_arvalid": [ { "direction": "in" } ],
         "s_axi_arready": [ { "direction": "out", "driver_value": "1" } ],
         "s_axi_arprot": [ { "direction": "in", "size_left": "2", "size_right": "0" } ],
-        "s_axi_araddr": [ { "direction": "in", "size_left": "10", "size_right": "0" } ],
+        "s_axi_araddr": [ { "direction": "in", "size_left": "15", "size_right": "0" } ],
         "s_axi_rdata": [ { "direction": "out", "size_left": "31", "size_right": "0" } ],
         "s_axi_rvalid": [ { "direction": "out", "driver_value": "0" } ],
         "s_axi_rready": [ { "direction": "in" } ],
@@ -83,7 +89,7 @@
         "s_axi_awvalid": [ { "direction": "in" } ],
         "s_axi_awready": [ { "direction": "out" } ],
         "s_axi_awprot": [ { "direction": "in", "size_left": "2", "size_right": "0" } ],
-        "s_axi_awaddr": [ { "direction": "in", "size_left": "10", "size_right": "0" } ],
+        "s_axi_awaddr": [ { "direction": "in", "size_left": "15", "size_right": "0" } ],
         "s_axi_wvalid": [ { "direction": "in" } ],
         "s_axi_wready": [ { "direction": "out", "driver_value": "0" } ],
         "s_axi_wstrb": [ { "direction": "in", "size_left": "3", "size_right": "0" } ],
@@ -106,7 +112,7 @@
             "PROTOCOL": [ { "value": "AXI4LITE", "value_src": "constant", "value_permission": "bd", "resolve_type": "generated", "is_ips_inferred": true, "is_static_object": false } ],
             "FREQ_HZ": [ { "value": "100000000", "value_permission": "bd", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
             "ID_WIDTH": [ { "value": "0", "value_src": "constant", "value_permission": "bd", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
-            "ADDR_WIDTH": [ { "value": "11", "value_src": "auto", "value_permission": "bd", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
+            "ADDR_WIDTH": [ { "value": "16", "value_src": "auto", "value_permission": "bd", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
             "AWUSER_WIDTH": [ { "value": "0", "value_src": "constant", "value_permission": "bd", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
             "ARUSER_WIDTH": [ { "value": "0", "value_src": "constant", "value_permission": "bd", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
             "WUSER_WIDTH": [ { "value": "0", "value_src": "constant", "value_permission": "bd", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
@@ -191,7 +197,7 @@
           "address_blocks": {
             "S_AXI_reg": {
               "base_address": "0",
-              "range": "4096",
+              "range": "65536",
               "usage": "register",
               "parameters": {
                 "OFFSET_BASE_PARAM": [ { "value": "C_S_AXI_BASEADDR" } ],

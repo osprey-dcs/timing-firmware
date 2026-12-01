@@ -52,6 +52,7 @@
 #define GPIO_IDX_MPS_MERGE_CSR             16 // Merge MPS from other nodes
 #define GPIO_IDX_TRGOUT_JTR1_SPI           17 /* jitter cleaner 1 control/status I/O */
 #define GPIO_IDX_TRGOUT_JTR2_SPI           18 /* jitter cleaner 2 ... */
+#define GPIO_IDX_FREQUENCY_CSR             19 /* CSR for FREQUENCY_COUNTERS */
 
 #define GPIO_IDX_COUNT                     32 // Number of GPIO registers
 

@@ -4,6 +4,7 @@ VVP=vvp
 TBs += ospreyRFIN_tb.v
 TBs += mmcIO_tb.v
 TBs += ospreySi539xSeq_tb.v
+TBs += frequencyCounters_tb.v
 
 IFLAGS =-g2012 -Wall
 

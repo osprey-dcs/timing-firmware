@@ -1,7 +1,11 @@
 BEDROCK = ../bedrock
 VERILOG_HEADER = ../../../EVG.srcs/sources_1/hdl/gpio.v
-EVG_DRIVER_DATA = ../../EVG_platform/hw/drivers/ospreyEVG_v1_0/data
-EVR_DRIVER_DATA = ../../EVG_platform/hw/drivers/ospreyEVR_v1_0/data
+# based on state after XSCT "platform create ..."
+XPLATFORM = ../../EVG_platform
+XPLATFORM_HW = $(XPLATFORM)/hw/drivers
+EVG_DRIVER_DATA = $(XPLATFORM_HW)/ospreyEVG_v1_0/data
+EVR_DRIVER_DATA = $(XPLATFORM_HW)/ospreyEVR_v1_0/data
+HEADERS = $(XPLATFORM)/microblaze_0/standalone_domain/bsp/microblaze_0/include
 
 all: softwareBuildDate.h verilogHeader JSONrom.h
 all: Design-Report.h
@@ -11,7 +15,8 @@ verilogHeader: $(VERILOG_HEADER)
 JSONrom.h: create_JSON_ROM.py \
            $(EVG_DRIVER_DATA)/ospreyEVG.py \
            $(EVR_DRIVER_DATA)/ospreyEVR.py
-	PYTHONPATH="$(EVG_DRIVER_DATA):$(EVR_DRIVER_DATA):$(PYTHONPATH)" python3 create_JSON_ROM.py >LEEP.json
+	PYTHONPATH="$(EVG_DRIVER_DATA):$(EVR_DRIVER_DATA):$(PYTHONPATH)" \
+		python3 create_JSON_ROM.py $(HEADERS)/xparameters.h LEEP.json
 	python3 "$(BEDROCK)/build_rom.py" -d "Osprey EVx" -j LEEP.json -c JSONrom.h
 
 Design-Report.h: Design-Report.txt si5394Program.py Makefile
