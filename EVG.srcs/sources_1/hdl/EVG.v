@@ -485,9 +485,11 @@ fiberLinks #(
   fiberLinks (
     .sysClk(sysClk),
     .sysMgtCsrStrobe(GPIO_STROBES[GPIO_IDX_MGT_CSR]),
+    .sysMgtDrpStrobe(GPIO_STROBES[GPIO_IDX_MGT_DRP]),
     .sysGPIO_OUT(GPIO_OUT),
     .sysMgtStatus(GPIO_IN[GPIO_IDX_MGT_CSR]),
     .sysLinkStatus(GPIO_IN[GPIO_IDX_LINK_STATUS]),
+    .sysDrpStatus(GPIO_IN[GPIO_IDX_MGT_DRP]),
     .isEVG(isEVG),
     .mgtRxClks(mgtRxClks),
     .mgtRxLinkUp(mgtRxLinkUp),

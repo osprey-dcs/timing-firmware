@@ -56,8 +56,10 @@ module fiberLinks #(
     ) (
                          input  wire                       sysClk,
     (*MARK_DEBUG=DEBUG*) input  wire                       sysMgtCsrStrobe,
+    (*MARK_DEBUG=DEBUG*) input  wire                       sysMgtDrpStrobe,
     (*MARK_DEBUG=DEBUG*) input  wire                [31:0] sysGPIO_OUT,
     (*MARK_DEBUG=DEBUG*) output wire                [31:0] sysMgtStatus,
+    (*MARK_DEBUG=DEBUG*) output wire                [31:0] sysDrpStatus,
     (*MARK_DEBUG=DEBUG*) output wire                [31:0] sysLinkStatus,
                          input  wire                       isEVG,
 
@@ -115,8 +117,10 @@ mgtWrapper #(
 mgtWrapper_i (
     .sysClk(sysClk),
     .sysCsrStrobe(sysMgtCsrStrobe),
+    .sysDapStrobe(sysMgtDrpStrobe),
     .sysGPIO_OUT(sysGPIO_OUT),
     .sysStatus(sysMgtStatus),
+    .sysDap(sysDrpStatus),
     .gtRefClk(gtRefClk),
     .rxP(rxP),
     .rxN(rxN),

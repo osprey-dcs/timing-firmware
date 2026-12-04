@@ -38,8 +38,10 @@ module mgtWrapper #(
     ) (
     input  wire        sysClk,
     input  wire        sysCsrStrobe,
+    input  wire        sysDapStrobe,
     input  wire [31:0] sysGPIO_OUT,
     output wire [31:0] sysStatus,
+    output wire [31:0] sysDap,
 
     input  wire                 gtRefClk,
     input  wire [MGT_COUNT-1:0] rxP,
@@ -127,6 +129,8 @@ always @(posedge sysClk) begin
      * Readback mux
      */
     mgtStatusMux <= mgtStatus[mgtSel];
+    if(!busy && (sysDapStrobe ||sysCsrStrobe))
+        mgtSel <= sysMGTsel;
 
     /*
      * Dynamic Reconfiguration
@@ -139,19 +143,16 @@ always @(posedge sysClk) begin
             drpDOmux <= drpDO[mgtSel];
         end
     end
-    else if (sysCsrStrobe) begin
-        mgtSel <= sysMGTsel;
-        if (sysGPIO_OUT[31]) begin
-            drpDI   <= sysGPIO_OUT[             0+:DRP_DATA_WIDTH];
-            drpADDR <= sysGPIO_OUT[DRP_DATA_WIDTH+:DRP_ADDR_WIDTH];
-            drpWE[sysMGTsel] <= sysGPIO_OUT[30];
-            drpEN[sysMGTsel] <= 1;
-            busy <= 1;
-        end
+    else if (sysDapStrobe) begin
+        drpDI   <= sysGPIO_OUT[             0+:DRP_DATA_WIDTH];
+        drpADDR <= sysGPIO_OUT[DRP_DATA_WIDTH+:DRP_ADDR_WIDTH];
+        drpWE[sysMGTsel] <= sysGPIO_OUT[30];
+        drpEN[sysMGTsel] <= 1;
+        busy <= 1;
     end
 
     pllLocked <= pllLocked_a;
-    if (sysCsrStrobe && !sysGPIO_OUT[31] && sysGPIO_OUT[29])
+    if (sysCsrStrobe && sysGPIO_OUT[29])
         refClkLost <= 1'b0; // Clear latch... unless still unlocked
     if (refClkFault)
         refClkLost <= 1'b1;
@@ -159,13 +160,13 @@ always @(posedge sysClk) begin
     /*
      * Soft reset
      */
-    if (sysCsrStrobe && !sysGPIO_OUT[31] && sysGPIO_OUT[20]) begin
+    if (sysCsrStrobe && sysGPIO_OUT[20]) begin
         rxSoftResetCounter <= -RESET_APPLY_COUNTER_LOAD;
     end
     else if (rxSoftReset) begin
         rxSoftResetCounter <= rxSoftResetCounter + 1;
     end
-    if (sysCsrStrobe && !sysGPIO_OUT[31] && sysGPIO_OUT[21]) begin
+    if (sysCsrStrobe && sysGPIO_OUT[21]) begin
         txSoftResetCounter <= -RESET_APPLY_COUNTER_LOAD;
     end
     else if (txSoftReset) begin
@@ -175,20 +176,20 @@ always @(posedge sysClk) begin
     /*
      * Miscellaneous commands
      */
-    if (sysCsrStrobe && !sysGPIO_OUT[31] && sysGPIO_OUT[22]) begin
+    if (sysCsrStrobe && sysGPIO_OUT[22]) begin
         sysRxReset <= sysGPIO_OUT[MGT_COUNT-1:0];
     end
-    if (sysCsrStrobe && !sysGPIO_OUT[31] && sysGPIO_OUT[23]) begin
+    if (sysCsrStrobe && sysGPIO_OUT[23]) begin
         sysRxPowerdown <= sysGPIO_OUT[MGT_COUNT-1:0];
     end
-    if (sysCsrStrobe && !sysGPIO_OUT[31] && sysGPIO_OUT[24]) begin
+    if (sysCsrStrobe && sysGPIO_OUT[24]) begin
         sysTxPowerdown <= sysGPIO_OUT[MGT_COUNT-1:0];
     end
-    if (sysCsrStrobe && !sysGPIO_OUT[31] && sysGPIO_OUT[25]) begin
+    if (sysCsrStrobe && sysGPIO_OUT[25]) begin
         sysRxSlideToggle <= sysRxSlideToggle ^ sysGPIO_OUT[MGT_COUNT-1:0];
     end
-    if (sysCsrStrobe && !sysGPIO_OUT[31] && sysGPIO_OUT[26]) begin
-        loopback[sysGPIO_OUT[3+:MGT_SEL_WIDTH]] <= sysGPIO_OUT[2:0];
+    if (sysCsrStrobe && sysGPIO_OUT[26]) begin
+        loopback[sysMGTsel] <= sysGPIO_OUT[2:0];
     end
 end
 
@@ -384,11 +385,18 @@ assign refClkFault = ~(&pllLocked) || gt0_qpllrefclklost_in || gt1_qpllrefclklos
 /*
  * Status register
  */
-assign sysStatus = { busy, 1'b0, refClkLost, 1'b0,
-                     gt1_qplllock_in, gt1_qpllrefclklost_in,
-                     gt0_qplllock_in, gt0_qpllrefclklost_in,
-                     {32-8-MGT_STATUS_WIDTH-DRP_DATA_WIDTH{1'b0}},
-                     mgtStatusMux, drpDOmux };
+assign sysStatus = {
+    2'b0, refClkLost, 1'b0,
+    gt1_qplllock_in, gt1_qpllrefclklost_in,
+    gt0_qplllock_in, gt0_qpllrefclklost_in,
+    mgtStatusMux,
+    16'h0
+};
+assign sysDap = {
+    busy,
+    15'h0,
+    drpDOmux
+};
 
 /*
  * Instantiate all the transceivers

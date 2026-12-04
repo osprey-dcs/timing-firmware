@@ -33,14 +33,12 @@
 #include "mgt.h"
 #include "util.h"
 
-#define CSR_W_DRP_ENABLE        0x80000000
-#define CSR_W_DRP_WRITE         0x40000000
+// GPIO_IDX_MGT_CSR
+//   request clear of PLL loss-of-lock
 #define CSR_W_LOL_CLEAR         0x20000000
-#define CSR_W_SEL_SHIFT         27
-#define CSR_W_DRP_ADDR_SHIFT    16
-#define CSR_RW_DRP_DATA_MASK    0xFFFF
 //                              0x18000000
-#define CSR_W_SEL_MASK          (0x7 << CSR_W_SEL_SHIFT)
+#define CSR_W_SEL(C) (((C)&0x7)<<27)
+//   commands applied to select channel mask
 #define CSR_W_LOOPBACK          0x04000000
 #define CSR_W_LANE_RXSLIDE      0x02000000
 #define CSR_W_TX_LANE_POWERDOWN 0x01000000
@@ -48,13 +46,14 @@
 #define CSR_W_RX_LANE_RESET     0x00400000
 #define CSR_W_TX_SOFT_RESET     0x00200000
 #define CSR_W_RX_SOFT_RESET     0x00100000
-
-#define CSR_R_DRP_BUSY                  0x80000000
+#define CSR_W_CHAN_MASK         0x000000FF
+// global status
 #define CSR_R_LOL_LATCHED               0x20000000
 #define CSR_R_QPLL1_LOCKED              0x08000000
 #define CSR_R_QPLL1_REFCLK_LOST         0x04000000
 #define CSR_R_QPLL0_LOCKED              0x02000000
 #define CSR_R_QPLL0_REFCLK_LOST         0x01000000
+// per-channel status
 #define CSR_R_TX_LANE_RESET_DONE        0x00080000
 #define CSR_R_RX_LANE_RESET_DONE        0x00040000
 #define CSR_R_RX_LANE_FSM_RESET_DONE    0x00020000
@@ -64,11 +63,27 @@
 #define PLLS_REFCLK_LOST (CSR_R_QPLL1_REFCLK_LOST|CSR_R_QPLL0_REFCLK_LOST)
 #define FSM_RESET_DONE (CSR_R_RX_FSM_RESET_DONE | CSR_R_TX_FSM_RESET_DONE)
 
+// GPIO_IDX_MGT_DRP
+// [30] - set for write transaction, clear for read
+// [29:27] - W MGT channel select
+// [24:16] - W address (9 bits)
+// [15:0] - R/W data
+#define DRP_W_WRITE         0x40000000
+#define DRP_W_SEL(N)        (((N)&0x7)<<27u)
+#define DRP_W_ADDR(A)       (((A)&0x1ff)<<16u)
+#define DRP_RW_DATA_MASK    0xFFFF
+//                          0x18000000
+#define DRP_W_SEL_MASK      (0x7 << DRP_W_SEL_SHIFT)
+
+#define DRP_R_BUSY          0x80000000
+
+/*
 #define LOOBPACK_NONE       0
 #define LOOBPACK_NEAR_PCS   1
 #define LOOBPACK_NEAR_PMA   2
 #define LOOBPACK_FAR_PMA    4
 #define LOOBPACK_FAR_PCS    6
+*/
 
 /*
  * For now, start by assuming that all lanes are active
@@ -87,7 +102,7 @@ mgtShowStatus(void)
     int mgtIndex;
     uint32_t csr;
     for(mgtIndex = 0 ; mgtIndex < CFG_MGT_COUNT ; mgtIndex++) {
-        GPIO_WRITE(GPIO_IDX_MGT_CSR, mgtIndex << CSR_W_SEL_SHIFT);
+        GPIO_WRITE(GPIO_IDX_MGT_CSR, CSR_W_SEL(mgtIndex));
         csr = GPIO_READ(GPIO_IDX_MGT_CSR);
         printf("MGT %d: %04X:%04X\n", mgtIndex, csr >> 16, csr & 0xFFFF);
     }
@@ -157,7 +172,7 @@ unsigned mgtRstBusy()
 {
     uint32_t busy = 0;
     for(unsigned i=0; i<CFG_MGT_COUNT; i++) {
-        GPIO_WRITE(GPIO_IDX_MGT_CSR, i << CSR_W_SEL_SHIFT);
+        GPIO_WRITE(GPIO_IDX_MGT_CSR, CSR_W_SEL(i));
         uint32_t csr = GPIO_READ(GPIO_IDX_MGT_CSR);
         const uint32_t doneMask = CSR_R_RX_LANE_FSM_RESET_DONE|CSR_R_TX_LANE_FSM_RESET_DONE;
         if((csr&doneMask) != doneMask) {
@@ -257,13 +272,12 @@ mgtFetchSysmon(unsigned int index)
 }
 
 void
-mgtSetLoopback(int mgtIndex, int loopback)
+mgtSetLoopback(int mgtIndex, int loopback) // TODO: LOOBPACK_* ?
 {
     if ((mgtIndex < 0) || (mgtIndex >= CFG_MGT_COUNT)) {
         return;
     }
-    GPIO_WRITE(GPIO_IDX_MGT_CSR, CSR_W_LOOPBACK | (mgtIndex << 3) |
-                                                              (loopback & 0x7));
+    GPIO_WRITE(GPIO_IDX_MGT_CSR, CSR_W_LOOPBACK | CSR_W_SEL(mgtIndex) | (loopback & 0x7));
 }
 
 void
@@ -295,11 +309,11 @@ mgtDRPwrite(int mgtIndex, int drpAddress, int value)
     if (debugFlags & DEBUGFLAG_MGT) {
         printf("MGT %d %03X <- %04X\n", mgtIndex, drpAddress, value);
     }
-    GPIO_WRITE(GPIO_IDX_MGT_CSR, CSR_W_DRP_ENABLE | CSR_W_DRP_WRITE |
-                                        (mgtIndex << CSR_W_SEL_SHIFT) |
-                                        (drpAddress << CSR_W_DRP_ADDR_SHIFT) |
-                                        (value & CSR_RW_DRP_DATA_MASK));
-    while (GPIO_READ(GPIO_IDX_MGT_CSR) & CSR_R_DRP_BUSY) continue;
+    GPIO_WRITE(GPIO_IDX_MGT_DRP, DRP_W_WRITE |
+                                 DRP_W_SEL(mgtIndex) |
+                                 DRP_W_ADDR(drpAddress) |
+                                 (value & DRP_RW_DATA_MASK));
+    while (GPIO_READ(GPIO_IDX_MGT_DRP) & DRP_R_BUSY) continue;
 }
 
 int
@@ -309,13 +323,11 @@ mgtDRPread(int mgtIndex, int drpAddress)
     if ((mgtIndex < 0) || (mgtIndex >= CFG_MGT_COUNT)) {
         return -1;
     }
-    GPIO_WRITE(GPIO_IDX_MGT_CSR, CSR_W_DRP_ENABLE |
-                                        (mgtIndex << CSR_W_SEL_SHIFT) |
-                                        (drpAddress << CSR_W_DRP_ADDR_SHIFT));
-    while ((csr = GPIO_READ(GPIO_IDX_MGT_CSR)) & CSR_R_DRP_BUSY) continue;
+    GPIO_WRITE(GPIO_IDX_MGT_DRP, DRP_W_SEL(mgtIndex) | DRP_W_ADDR(drpAddress));
+    while ((csr = GPIO_READ(GPIO_IDX_MGT_DRP)) & DRP_R_BUSY) continue;
     if (debugFlags & DEBUGFLAG_MGT) {
         printf("MGT %d %03X -> %04X\n", mgtIndex, drpAddress,
-                                                    csr & CSR_RW_DRP_DATA_MASK);
+                                                    csr & DRP_RW_DATA_MASK);
     }
-    return csr & CSR_RW_DRP_DATA_MASK;
+    return csr & DRP_RW_DATA_MASK;
 }
