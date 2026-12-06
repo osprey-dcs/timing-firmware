@@ -645,7 +645,7 @@ def evt_merge(xparams: {str:str}):
     ))
     merge_core(R, ospreyEVR.ospreyEVR_build(
         EVR_REG_BASE=1100000,
-        hwOutputCount=24,
+        hwOutputCount=int(xparams['XPAR_OSPREYEVR_HARDWARE_OUTPUT_COUNT']),
     ))
     return R
 
@@ -655,7 +655,7 @@ def sortOrdered(D: dict) -> OrderedDict:
   return OrderedDict(L)
 
 def parsex(fname: Path) -> {str:str}:
-  '''Parse C preprocessor macro definitions out of xparametesr.h
+  '''Parse C preprocessor macro definitions out of xparameters.h
   '''
   # "#define XPAR_OSPREYEVG_0_TIMER_COUNT 8"
   #                         1             2
