@@ -477,12 +477,9 @@ fiberLinks #(
     .MPS_OUTPUT_COUNT(CFG_MPS_OUTPUT_COUNT),
     .DEBUG("false"),
     .DEBUG_MGT("false"),
-    .DEBUG_EVR("false"),
     .DEBUG_EVF("false"),
-    .DEBUG_EVG("false"),
-    .DEBUG_EVS("false"),
-    .DEBUG_MPS("false"))
-  fiberLinks (
+    .DEBUG_EVS("false")
+)  fiberLinks (
     .sysClk(sysClk),
     .sysMgtCsrStrobe(GPIO_STROBES[GPIO_IDX_MGT_CSR]),
     .sysMgtDrpStrobe(GPIO_STROBES[GPIO_IDX_MGT_DRP]),

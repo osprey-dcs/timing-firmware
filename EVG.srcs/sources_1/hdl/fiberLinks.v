@@ -47,11 +47,8 @@ module fiberLinks #(
     parameter MGT_CTYPE_WIDTH     = (MGT_DATA_WIDTH + 7) / 8,
     parameter MPS_OUTPUT_COUNT   = 8,
     parameter DEBUG_MGT          = "false",
-    parameter DEBUG_EVR          = "false",
     parameter DEBUG_EVF          = "false",
-    parameter DEBUG_EVG          = "false",
     parameter DEBUG_EVS          = "false",
-    parameter DEBUG_MPS          = "false",
     parameter DEBUG              = "false"
     ) (
                          input  wire                       sysClk,
