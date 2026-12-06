@@ -164,6 +164,13 @@ def base_build():
           "data_width": 16,
           "sign": "unsigned"
         },
+        "MARBLE:Si570:Ref:Freq": {
+          "access": "r",
+          "addr_width": 0,
+          "base_addr": 134,
+          "data_width": 32,
+          "sign": "unsigned"
+        },
         # see iicFPGAfetchSysmon()
         "MARBLE:FMC1:P12I": {
           "access": "r",

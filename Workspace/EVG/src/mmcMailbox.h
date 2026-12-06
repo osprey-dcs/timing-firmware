@@ -10,6 +10,7 @@
 void mmcMailboxInit(void);
 void mmcMailboxWrite(unsigned int address, int valud);
 int mmcMailboxRead(unsigned int address);
+#define MMCMAILBOX_SIZE 8
 uint32_t mmcMailboxFetchSysmon(int index);
 
 #endif /* _MMC_MAILBOX_H_ */

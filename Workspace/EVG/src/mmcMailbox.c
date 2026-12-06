@@ -244,6 +244,8 @@ mmcMailboxFetchSysmon(int index)
     switch (index) {
     case 0: return mmcMailboxRead16(MADDR_U29_TEMP) & 0xFFFF;
     case 1: return mmcMailboxRead16(MADDR_U28_TEMP) & 0xFFFF;
+    case 2: return mmcMailboxRead32(MADDR_SI570_FREQ);
+    case MMCMAILBOX_SIZE ... 0xff: break; // compile error if SIZE is too small
     }
     return 0;
 }
