@@ -9,19 +9,16 @@ module test;
 
 always #5 ACLK <= ~ACLK; // 100MHz
 
-reg evrBitClk = 0;
-always #0.4 evrBitClk <= ~evrBitClk; // 2500 MHz
-
-localparam FRAME_SIZE = 20;
-integer evrBitCnt = 0;
-always @(posedge evrBitClk)
-    evrBitCnt <= (evrBitCnt + 1) % FRAME_SIZE;
-wire evrClk = evrBitCnt < FRAME_SIZE/2; // 125MHz
+reg evrClk = 0;
+always #8 evrClk <= ~evrClk; // 125 MHz
 
 reg evrLinkUp = 0;
-reg [15:0] evrRxChars = 0;
-reg  [1:0] evrRxCharIsK = 0;
+reg [8:0] curEvt = 0, curBus = 0;
+wire [15:0] evrRxChars = {curEvt[7:0], curBus[7:0]};
+wire [1:0] evrRxCharIsK = {curEvt[8], curBus[8]};
 reg  [8:0] nextCode;
+
+reg [1:0] evrLinkPhase = 0;
 
 reg [23:0] hwInputs = 0;
 wire [23:0] hwOutputs;
@@ -48,7 +45,7 @@ ospreyEVR_v1_0 #(
     .ACTION_STROBES_WIDTH(24)
 ) dut(
     .evrClk(evrClk),
-    .evrBitClk(evrBitClk),
+    .evrBitClk(1'bx), // unused with SERDES_FACTOR=2
     .evrLinkUp(evrLinkUp),
     .evrRxChars(evrRxChars),
     .evrRxCharIsK(evrRxCharIsK),
@@ -247,6 +244,46 @@ initial begin
     // TODO: simulate xpm_fifo_async
     `assert_eq(dut.evrFifoWriteData[71-:8], 8'd125);
 
+    start_case("DBUF");
+    axi.read(4 * dut.REG_INDEX_DBUF_CSR, 32'h0);
+
+    $display("# send 0xdeadbeef");
+    @(negedge evrClk);
+    while(evrLinkPhase!=1)
+        @(negedge evrClk);
+    curBus <= 9'h11c; // K28.0
+    @(negedge evrClk);
+    curBus <= 9'h000;
+    @(negedge evrClk);
+    curBus <= 9'h0de;
+    @(negedge evrClk);
+    curBus <= 9'h000;
+    @(negedge evrClk);
+    curBus <= 9'h0ad;
+    @(negedge evrClk);
+    curBus <= 9'h000;
+    @(negedge evrClk);
+    curBus <= 9'h0be;
+    @(negedge evrClk);
+    curBus <= 9'h000;
+    @(negedge evrClk);
+    curBus <= 9'h0ef;
+    @(negedge evrClk);
+    curBus <= 9'h000;
+    @(negedge evrClk);
+    curBus <= 9'h13c; // K28.1
+    @(negedge evrClk);
+    curBus <= 9'h000;
+    @(negedge evrClk);
+    curBus <= 9'h0fc;
+    @(negedge evrClk);
+    curBus <= 9'h000;
+    @(negedge evrClk);
+    curBus <= 9'h0c7;
+
+    repeat(3) @(negedge evrClk);
+    axi.read(4 * dut.REG_INDEX_DBUF_CSR, {16'h8, 16'd4});
+
     start_case("End");
 `ifdef __ICARUS__
     #10
@@ -263,12 +300,16 @@ end
 endtask
 
 always @(negedge evrClk) begin
+    evrLinkPhase <= evrLinkPhase + 1;
+
     if(nextCode!=0) begin
         $display("# Send 0x%02x", nextCode);
-        {evrRxCharIsK[0], evrRxChars[15:8]} <= nextCode;
+        curEvt <= {1'b0, nextCode};
         nextCode <= 9'hxxx;
+    end else if(evrLinkPhase==0) begin
+        curEvt <= 9'h1bc; // K28.5
     end else begin
-        {evrRxCharIsK[1], evrRxChars[15:8]} <= 0;
+        curEvt <= 0;
     end
 end
 

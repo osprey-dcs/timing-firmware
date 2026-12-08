@@ -111,7 +111,7 @@ localparam S_IDLE   = 2'd0,
            S_CHK_LO = 2'd3;
 (*MARK_DEBUG=DEBUG*) reg  [1:0] state = S_IDLE;
 (*MARK_DEBUG=DEBUG*) reg [15:0] checksum;
-reg        bufferSlot;
+reg        bufferSlot = 0;
 wire [7:0] dbufChar = evrRxWord[7:0];
 wire       dbufCharIsK = evrRxIsK[0];
 
@@ -123,6 +123,12 @@ always @(posedge evrRxClk) begin
     ackToggle_m <= sysAckToggle;
     ackToggle   <= ackToggle_m;
     ackToggle_d <= ackToggle;
+
+    if(evrRxIsK[1] && evrRxWord[15:8]==EVCODE_K28_5)
+        bufferSlot <= 1;
+    else
+        bufferSlot <= !bufferSlot;
+
     if (ackToggle != ackToggle_d) begin
         rxDone <= 0;
         rxOverrun <= 0;
@@ -132,7 +138,6 @@ always @(posedge evrRxClk) begin
         state <= S_IDLE;
     end
     else if (state == S_IDLE) begin
-        bufferSlot <= 0;
         checksum <= 0;
         if (dbufCharIsK && (dbufChar == EVCODE_K28_0)) begin
             if (rxDone) begin
@@ -144,7 +149,6 @@ always @(posedge evrRxClk) begin
         end
     end
     else begin
-        bufferSlot <= !bufferSlot;
         if (bufferSlot) begin
             case (state)
             S_DATA: begin
