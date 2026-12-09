@@ -84,7 +84,7 @@ module ospreyEVR_v1_0 #(
     input  wire                          s_axi_aresetn,
 
     input  wire                          s_axi_arvalid,
-    output reg                           s_axi_arready = 1,
+    output wire                          s_axi_arready,
     input  wire                    [2:0] s_axi_arprot,
     input  wire [C_S_AXI_ADDR_WIDTH-1:0] s_axi_araddr,
     output wire [C_S_AXI_DATA_WIDTH-1:0] s_axi_rdata,
@@ -112,33 +112,19 @@ module ospreyEVR_v1_0 #(
 assign s_axi_rresp = 2'b00;
 assign s_axi_bresp = 2'b00;
 
-/*
- * Read side -- Ensure address remains stable during cycle
- */
-reg  [C_S_AXI_ADDR_WIDTH-1:0] raddrLatch;
-wire [C_S_AXI_ADDR_WIDTH-1:0] raddr = s_axi_arready ? s_axi_araddr : raddrLatch;
+// Read side
+assign s_axi_arready = !s_axi_rvalid;
 
 always @(posedge s_axi_aclk)
 begin
     if (!s_axi_aresetn) begin
-        s_axi_arready <= 1;
         s_axi_rvalid <= 0;
-    end
-    else if (s_axi_arready) begin
-        raddrLatch <= s_axi_araddr;
-        if (s_axi_arvalid) begin
-            s_axi_arready <= 0;
-        end
-    end
-    else begin
-        if (s_axi_rvalid) begin
-            if (s_axi_rready) begin
-                s_axi_rvalid <= 0;
-                s_axi_arready <= 1;
-            end
-        end
-        else begin
+    end else begin
+        if (s_axi_arready && s_axi_arvalid) begin
             s_axi_rvalid <= 1;
+        end
+        if (s_axi_rvalid && s_axi_rready) begin
+            s_axi_rvalid <= 0;
         end
     end
 end
@@ -578,7 +564,7 @@ tinyEVRdBufCore #(
     .sysCSRstrobe(s_axi_wready&&!wAddrIsDBUF&&(wRegIndex==REG_INDEX_DBUF_CSR)),
     .sysGPIO_OUT(s_axi_wdata),
     .sysStatus(dbufStatus),
-    .sysAddr(raddr[DISTRIBUTED_BUFFER_ADDR_WIDTH-1:0]),
+    .sysAddr(s_axi_araddr[0+:DISTRIBUTED_BUFFER_ADDR_WIDTH]),
     .sysData(dbufData),
     .evrRxClk(evrClk),
     .evrRxWord(evrRxChars),

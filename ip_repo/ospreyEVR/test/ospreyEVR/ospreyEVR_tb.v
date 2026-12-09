@@ -12,13 +12,15 @@ always #5 ACLK <= ~ACLK; // 100MHz
 reg evrClk = 0;
 always #8 evrClk <= ~evrClk; // 125 MHz
 
+reg [1:0] evrLinkPhase = 0;
+
 reg evrLinkUp = 0;
-reg [8:0] curEvt = 0, curBus = 0;
+reg [8:0] curEvt = 0, nextDBuf = 0;
+reg [7:0] curDBus = 0;
+wire [8:0] curBus = !evrLinkPhase[0] && nextDBuf!==9'hxxx ? nextDBuf : {1'b0, curDBus};
 wire [15:0] evrRxChars = {curEvt[7:0], curBus[7:0]};
 wire [1:0] evrRxCharIsK = {curEvt[8], curBus[8]};
 reg  [8:0] nextCode;
-
-reg [1:0] evrLinkPhase = 0;
 
 reg [23:0] hwInputs = 0;
 wire [23:0] hwOutputs;
@@ -38,6 +40,7 @@ wire [31:0] hwOutputsHist3 = hwOutputsHist[3];
 wire [23:0] evrActionStrobes;
 
 ospreyEVR_v1_0 #(
+    .C_S_AXI_ADDR_WIDTH(16),
     .DISTRIBUTED_BUFFER_ADDR_WIDTH(11),
     .HARDWARE_OUTPUT_COUNT(24),
     .SERDES_FACTOR(2),
@@ -228,6 +231,7 @@ initial begin
     `assert_eq(hwOutputsHist[3], 32'b01100110011001100110011001100110);
 
     start_case("ClkDivider /5");
+    @(posedge evrClk);
     axi.write(4 * dut.REG_INDEX_CLKDIV, {16'd1, 16'd2}); // low 2 ticks, high 3 ticks
     repeat(32) @(posedge evrClk);
     $display("X 32'b%b", hwOutputsHist[3]);
@@ -249,40 +253,26 @@ initial begin
 
     $display("# send 0xdeadbeef");
     @(negedge evrClk);
-    while(evrLinkPhase!=1)
+    while(curEvt!=9'h1bc) // K28.5
         @(negedge evrClk);
-    curBus <= 9'h11c; // K28.0
-    @(negedge evrClk);
-    curBus <= 9'h000;
-    @(negedge evrClk);
-    curBus <= 9'h0de;
-    @(negedge evrClk);
-    curBus <= 9'h000;
-    @(negedge evrClk);
-    curBus <= 9'h0ad;
-    @(negedge evrClk);
-    curBus <= 9'h000;
-    @(negedge evrClk);
-    curBus <= 9'h0be;
-    @(negedge evrClk);
-    curBus <= 9'h000;
-    @(negedge evrClk);
-    curBus <= 9'h0ef;
-    @(negedge evrClk);
-    curBus <= 9'h000;
-    @(negedge evrClk);
-    curBus <= 9'h13c; // K28.1
-    @(negedge evrClk);
-    curBus <= 9'h000;
-    @(negedge evrClk);
-    curBus <= 9'h0fc;
-    @(negedge evrClk);
-    curBus <= 9'h000;
-    @(negedge evrClk);
-    curBus <= 9'h0c7;
+    // wait 0 or 2 ticks
+    //@(negedge evrClk);
+    send_dbuf(9'h11c); // K28.0
+    send_dbuf(9'h001);
+    send_dbuf(9'h002);
+    send_dbuf(9'h003);
+    send_dbuf(9'h004);
+    send_dbuf(9'h005);
+    send_dbuf(9'h006);
+    send_dbuf(9'h13c); // K28.1
+    send_dbuf(9'h0ff); // checksum
+    send_dbuf(9'h0ea); // ..
 
-    repeat(3) @(negedge evrClk);
-    axi.read(4 * dut.REG_INDEX_DBUF_CSR, {16'h8, 16'd4});
+    @(posedge evrClk);
+    axi.read(4 * dut.REG_INDEX_DBUF_CSR, {16'h8, 16'd6});
+
+    axi.read(16'h8000, 32'h04030201); // LSBF
+    axi.read(16'h8004, 32'hxxxx0605);
 
     start_case("End");
 `ifdef __ICARUS__
@@ -296,6 +286,16 @@ task start_case;
 begin
     currentCase = currentCase + 1;
     $display("### CASE %d %s", currentCase, label);
+end
+endtask
+
+task send_dbuf;
+    input [8:0] val;
+begin
+    $display("# DBUF <- 0x%03x", val);
+    nextDBuf <= val;
+    repeat(2) @(negedge evrClk);
+    nextDBuf <= 9'hxxx;
 end
 endtask
 

@@ -1,5 +1,9 @@
-commit dfa284cb6728907fcbf59de2c3b947ada8826f97
+commit e4c784f5c1ad695fac4fa71bde5f5a7a9fdebbe3
 Author: Michael Davidsaver <mdavidsaver@gmail.com>
-Date:   Mon Dec 7 20:10:02 2026 -0800
+Date:   Tue Dec 8 17:44:28 2026 -0800
 
-    fix dbuf reception
+    fix AXI read FSM
+    
+    avoid need for latched address, which fixes DBUF readback.
+    
+    test dbuf reception and readout

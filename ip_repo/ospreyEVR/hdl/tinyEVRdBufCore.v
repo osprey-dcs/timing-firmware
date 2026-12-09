@@ -53,7 +53,7 @@ localparam EVCODE_K28_1 = 8'h3C;
 localparam EVCODE_K28_5 = 8'hBC;
 
 // Dual-port RAM
-reg [31:0] dpram[0:(1 << DPRAM_ADDR_WIDTH) - 1], dpramQ;
+reg [31:0] dpram[0:(1 << DPRAM_ADDR_WIDTH) - 1];
 wire [DPRAM_ADDR_WIDTH-1:0] sysDpramRaddr = sysAddr[2+:DPRAM_ADDR_WIDTH];
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -78,7 +78,6 @@ reg sysRxDone = 0;
 
 
 always @(posedge sysClk) begin
-    dpramQ <= dpram[sysDpramRaddr];
     if (sysCSRstrobe) begin
         if (sysGPIO_OUT[31]) begin
             sysAckToggle <= !sysAckToggle;
@@ -87,7 +86,7 @@ always @(posedge sysClk) begin
     sysRxDone_m <= rxDone;
     sysRxDone   <= sysRxDone_m;
 end
-assign sysData = dpramQ;
+assign sysData = dpram[sysDpramRaddr];
 
 assign sysStatus = {
     {16-4{1'b0}},
