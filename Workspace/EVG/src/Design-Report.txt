@@ -1,11 +1,11 @@
 Overview
 ========
 
-Part:               Si5394ABCD Rev A
-Project File:       C:\Users\Pedro\GithubDesktop\trigger-output-fmc\SkyworksClockPro\Si5394-RevA-125basic-Project.slabtimeproj
-Design ID:          125basic
+Part:               Si5394AC Rev A
+Project File:       C:\Si5394-RevA-NSLS2-Project.slabtimeproj
+Design ID:          NSLS2
 Created By:         ClockBuilder Pro v4.19 [2026-07-23]
-Timestamp:          2026-11-09 08:10:51 GMT-08:00
+Timestamp:          2026-12-14 16:52:57 GMT-08:00
 
 Design Rule Check
 =================
@@ -18,20 +18,20 @@ Warnings:
 
 Device Grade
 ============
-Maximum Output Frequency: 125 MHz
+Maximum Output Frequency: 499.68 MHz
 Frequency Synthesis Mode: Integer
-Frequency Plan Grade:     D
-Minimum Base OPN:         Si5394D*
+Frequency Plan Grade:     C
+Minimum Base OPN:         Si5394C*
 
 Base       Output Clock         Supported Frequency Synthesis Modes
 OPN Grade  Frequency Range      (Typical Jitter)
 ---------  -------------------  --------------------------------------------
 Si5394A    100 Hz to 1.028 GHz  Integer (< 100 fs) and fractional (< 150 fs)
 Si5394B    100 Hz to 350 MHz    "
-Si5394C    100 Hz to 1.028 GHz  Integer only (< 100 fs)
-Si5394D*   100 Hz to 350 MHz    "
+Si5394C*   100 Hz to 1.028 GHz  Integer only (< 100 fs)
+Si5394D    100 Hz to 350 MHz    "
 
-* Based on your calculated frequency plan, a Si5394D grade device is
+* Based on your calculated frequency plan, a Si5394C grade device is
 sufficient for your design. For more in-system configuration flexibility
 (higher frequencies and/or to enable fractional synthesis), consider
 selecting device grade Si5394A when specifying an ordering part number (OPN)
@@ -48,20 +48,22 @@ External Reference:
    48 MHz (XTAL - Crystal)
 
 Inputs:
-    IN0: 125 MHz
+    IN0: 124.92 MHz
          Standard Differential and Single-ended
     IN1: Unused
     IN2: Unused
     IN3: Unused
 
 Outputs:
-   OUT0: 125 MHz
+   OUT0: 124.92 MHz
          Enabled, LVDS 2.5 V
-   OUT1: 125 MHz
+   OUT1: 124.92 MHz
          Enabled, LVDS 2.5 V
-   OUT2: 125 MHz
+   OUT2: 499.68 MHz
+         [ IN0*4 ]
          Enabled, LVDS 2.5 V
-   OUT3: 62.5 MHz
+   OUT3: 499.68 MHz
+         [ IN0*4 ]
          Enabled, LVDS 2.5 V
 
 Frequency Plan
@@ -69,9 +71,12 @@ Frequency Plan
 
 Priority: maximize the number of low jitter outputs
 
-Fvco = 13.5 GHz
-Fpfd = 1.9230769230769230... MHz [ 1 + 12/13 MHz ]
-Fms0 = 500 MHz
+Fvco = 13.99104 GHz
+Fpfd = 1.9218461538461538... MHz [ 1 + 1498/1625 MHz ]
+Fms0 = 249.84 MHz
+Fms1 = 249.84 MHz
+Fms2 = 999.36 MHz
+Fms3 = 999.36 MHz
 
 P dividers:
    P0  = 65
@@ -80,47 +85,47 @@ P dividers:
    P3  = Unused
    Pxaxb = 1
 
-MXAXB = 281.25
-M = 1404
+MXAXB = 291.48
+M = 1456
 N dividers:
    N0:
-      Value: 27
-      OUT0: 125 MHz
-      OUT1: 125 MHz
-      OUT2: 125 MHz
-      OUT3: 62.5 MHz
+      Value: 56
+      OUT0: 124.92 MHz
    N1:
-      Unused
+      Value: 56
+      OUT1: 124.92 MHz
    N2:
-      Unused
+      Value: 14
+      OUT2: 499.68 MHz
    N3:
-      Unused
+      Value: 14
+      OUT3: 499.68 MHz
 
 R dividers:
-   R0 = 4
-   R1 = 4
-   R2 = 4
-   R3 = 8
+   R0 = 2
+   R1 = 2
+   R2 = 2
+   R3 = 2
 
 Nominal Bandwidth:
-  Desired: 1.000 kHz
-  Actual:  678.893 Hz
+  Desired: 400.000 Hz
+  Actual:  321.554 Hz
   Coefficients:
-     BW0:  19
+     BW0:  20
      BW1:  37
-     BW2:  9
-     BW3:  8
-     BW4:  63
+     BW2:  10
+     BW3:  9
+     BW4:  15
      BW5:  63
 Fastlock Bandwidth:
   Desired: 1.000 kHz
-  Actual:  678.893 Hz
+  Actual:  643.460 Hz
   Coefficients:
-     BW0:  19
-     BW1:  39
+     BW0:  21
+     BW1:  41
      BW2:  9
      BW3:  8
-     BW4:  63
+     BW4:  15
      BW5:  63
 Holdover Bandwidth:
    N/A (Ramped Exit from Holdover)
@@ -145,12 +150,9 @@ N3: DCO Disabled
 
 Input/Output Skew Control
 =========================
-N0: 27
+N0: 56
 
-   OUT0  125 MHz
-   OUT1  125 MHz
-   OUT2  125 MHz
-   OUT3  62.5 MHz
+   OUT0  124.92 MHz
 
    Desired Dynamic Skew Step:  ±0.000 ps
    Actual Dynamic Skew Step:   ±0 ps
@@ -159,11 +161,38 @@ N0: 27
 
    Use N0_PHASE_INC and N0_PHASE_DEC to perform phase step.
 
-N1 Not Used
+N1: 56
 
-N2 Not Used
+   OUT1  124.92 MHz
 
-N3 Not Used
+   Desired Dynamic Skew Step:  ±0.000 ps
+   Actual Dynamic Skew Step:   ±0 ps
+   N1_PHASE_STEP:                 0x0 0d
+   N1_PHASE_COUNT:                0x0 0d
+
+   Use N1_PHASE_INC and N1_PHASE_DEC to perform phase step.
+
+N2: 14
+
+   OUT2  499.68 MHz
+
+   Desired Dynamic Skew Step:  ±0.000 ps
+   Actual Dynamic Skew Step:   ±0 ps
+   N2_PHASE_STEP:                 0x0 0d
+   N2_PHASE_COUNT:                0x0 0d
+
+   Use N2_PHASE_INC and N2_PHASE_DEC to perform phase step.
+
+N3: 14
+
+   OUT3  499.68 MHz
+
+   Desired Dynamic Skew Step:  ±0.000 ps
+   Actual Dynamic Skew Step:   ±0 ps
+   N3_PHASE_STEP:                 0x0 0d
+   N3_PHASE_COUNT:                0x0 0d
+
+   Use N3_PHASE_INC and N3_PHASE_DEC to perform phase step.
 
 Estimated Power & Junction Temperature
 ======================================
@@ -176,27 +205,27 @@ Theta-JA: 18.30 °C/W (JEDEC Board with 2 m/s airflow)
                               Overall  On Chip
 Condition                     Power    Power    Ta    Tj
 ----------------------------  -------  -------  ----  ----
-Typical Ta, Voltage, Current  733 mW   709 mW   25 C  37 C
+Typical Ta, Voltage, Current  842 mW   818 mW   25 C  39 C
 
-                                  -----------------------
-                                          Typical        
-                                  -----------------------
-                                  Voltage  Current  Power
-       Output  Frequency  Format    (V)     (mA)    (mW) 
-       ------  ---------  ------  -------  -------  -----
-VDD                                  1.80      111    199
-VDDA                                 3.30      115    379
-VDDO0  OUT0      125 MHz    LVDS     2.50       16     39
-VDDO1  OUT1      125 MHz    LVDS     2.50       16     39
-VDDO2  OUT2      125 MHz    LVDS     2.50       16     39
-VDDO3  OUT3     62.5 MHz    LVDS     2.50       15     38
-                                  -------  -------  -----
-                                     1.80      111    199
-                                     2.50       62    155
-                                     3.30      115    379
-                                  -------  -------  -----
-                                    Total             733
-                                  -------  -------  -----
+                                   -----------------------
+                                           Typical        
+                                   -----------------------
+                                   Voltage  Current  Power
+       Output  Frequency   Format    (V)     (mA)    (mW) 
+       ------  ----------  ------  -------  -------  -----
+VDD                                   1.80      164    296
+VDDA                                  3.30      116    382
+VDDO0  OUT0    124.92 MHz    LVDS     2.50       16     39
+VDDO1  OUT1    124.92 MHz    LVDS     2.50       16     39
+VDDO2  OUT2    499.68 MHz    LVDS     2.50       17     43
+VDDO3  OUT3    499.68 MHz    LVDS     2.50       17     43
+                                   -------  -------  -----
+                                      1.80      164    296
+                                      2.50       66    164
+                                      3.30      116    382
+                                   -------  -------  -----
+                                     Total             842
+                                   -------  -------  -----
 
 Note:
 
@@ -235,11 +264,11 @@ Location      Setting Name                Decimal Value      Hex Value
 0x002D[3:2]   LOS1_VAL_TIME               0                  0x0              
 0x002D[5:4]   LOS2_VAL_TIME               0                  0x0              
 0x002D[7:6]   LOS3_VAL_TIME               0                  0x0              
-0x002E[15:0]  LOS0_TRG_THR                57                 0x0039           
+0x002E[15:0]  LOS0_TRG_THR                59                 0x003B           
 0x0030[15:0]  LOS1_TRG_THR                0                  0x0000           
 0x0032[15:0]  LOS2_TRG_THR                0                  0x0000           
 0x0034[15:0]  LOS3_TRG_THR                0                  0x0000           
-0x0036[15:0]  LOS0_CLR_THR                2                  0x0002           
+0x0036[15:0]  LOS0_CLR_THR                1                  0x0001           
 0x0038[15:0]  LOS1_CLR_THR                0                  0x0000           
 0x003A[15:0]  LOS2_CLR_THR                0                  0x0000           
 0x003C[15:0]  LOS3_CLR_THR                0                  0x0000           
@@ -277,7 +306,7 @@ Location      Setting Name                Decimal Value      Hex Value
 0x0059[3:2]   FAST_OOF1_DETWIN_SEL        0                  0x0              
 0x0059[5:4]   FAST_OOF2_DETWIN_SEL        0                  0x0              
 0x0059[7:6]   FAST_OOF3_DETWIN_SEL        0                  0x0              
-0x005A[25:0]  OOF0_RATIO_REF              21845333           0x14D5555        
+0x005A[25:0]  OOF0_RATIO_REF              21831352           0x14D1EB8        
 0x005E[25:0]  OOF1_RATIO_REF              0                  0x0000000        
 0x0062[25:0]  OOF2_RATIO_REF              0                  0x0000000        
 0x0066[25:0]  OOF3_RATIO_REF              0                  0x0000000        
@@ -288,18 +317,18 @@ Location      Setting Name                Decimal Value      Hex Value
 0x0098[7:4]   LOL_FST_CLR_THR_SEL         6                  0x6              
 0x009A[1]     LOL_SLOW_EN_PLL             1                  0x1              
 0x009B[7:4]   LOL_SLW_DETWIN_SEL          6                  0x6              
-0x009D[3:2]   LOL_SLW_VALWIN_SEL          3                  0x3              
+0x009D[3:2]   LOL_SLW_VALWIN_SEL          2                  0x2              
 0x009E[7:4]   LOL_SLW_SET_THR             4                  0x4              
 0x00A0[7:4]   LOL_SLW_CLR_THR             2                  0x2              
 0x00A2[1]     LOL_TIMER_EN                0                  0x0              
-0x00A9[28:0]  LOL_CLR_DELAY_DIV256        98396              0x0001805C       
+0x00A9[28:0]  LOL_CLR_DELAY_DIV256        24694              0x00006076       
 0x00E5[0]     FASTLOCK_EXTEND_MASTER_DIS  0                  0x0              
 0x00E5[5]     FASTLOCK_EXTEND_EN          0                  0x0              
-0x00EA[28:0]  FASTLOCK_EXTEND             98346              0x0001802A       
+0x00EA[28:0]  FASTLOCK_EXTEND             24586              0x0000600A       
 0x0102[0]     OUTALL_DISABLE_LOW          1                  0x1              
 0x0112[0]     OUT0_PDN                    0                  0x0              
 0x0112[1]     OUT0_OE                     1                  0x1              
-0x0112[2]     OUT0_RDIV_FORCE2            0                  0x0              
+0x0112[2]     OUT0_RDIV_FORCE2            1                  0x1              
 0x0113[2:0]   OUT0_FORMAT                 1                  0x1              
 0x0113[3]     OUT0_SYNC_EN                1                  0x1              
 0x0113[5:4]   OUT0_DIS_STATE              0                  0x0              
@@ -312,40 +341,40 @@ Location      Setting Name                Decimal Value      Hex Value
 0x0115[7:6]   OUT0_INV                    0                  0x0              
 0x0117[0]     OUT1_PDN                    0                  0x0              
 0x0117[1]     OUT1_OE                     1                  0x1              
-0x0117[2]     OUT1_RDIV_FORCE2            0                  0x0              
+0x0117[2]     OUT1_RDIV_FORCE2            1                  0x1              
 0x0118[2:0]   OUT1_FORMAT                 1                  0x1              
 0x0118[3]     OUT1_SYNC_EN                1                  0x1              
 0x0118[5:4]   OUT1_DIS_STATE              0                  0x0              
 0x0118[7:6]   OUT1_CMOS_DRV               0                  0x0              
 0x0119[3:0]   OUT1_CM                     11                 0x0B             
 0x0119[6:4]   OUT1_AMPL                   3                  0x3              
-0x011A[2:0]   OUT1_MUX_SEL                0                  0x0              
+0x011A[2:0]   OUT1_MUX_SEL                1                  0x1              
 0x011A[5:4]   OUT1_VDD_SEL                2                  0x2              
 0x011A[3]     OUT1_VDD_SEL_EN             1                  0x1              
 0x011A[7:6]   OUT1_INV                    0                  0x0              
 0x0126[0]     OUT2_PDN                    0                  0x0              
 0x0126[1]     OUT2_OE                     1                  0x1              
-0x0126[2]     OUT2_RDIV_FORCE2            0                  0x0              
+0x0126[2]     OUT2_RDIV_FORCE2            1                  0x1              
 0x0127[2:0]   OUT2_FORMAT                 1                  0x1              
 0x0127[3]     OUT2_SYNC_EN                1                  0x1              
 0x0127[5:4]   OUT2_DIS_STATE              0                  0x0              
 0x0127[7:6]   OUT2_CMOS_DRV               0                  0x0              
 0x0128[3:0]   OUT2_CM                     11                 0x0B             
 0x0128[6:4]   OUT2_AMPL                   3                  0x3              
-0x0129[2:0]   OUT2_MUX_SEL                0                  0x0              
+0x0129[2:0]   OUT2_MUX_SEL                2                  0x2              
 0x0129[5:4]   OUT2_VDD_SEL                2                  0x2              
 0x0129[3]     OUT2_VDD_SEL_EN             1                  0x1              
 0x0129[7:6]   OUT2_INV                    0                  0x0              
 0x012B[0]     OUT3_PDN                    0                  0x0              
 0x012B[1]     OUT3_OE                     1                  0x1              
-0x012B[2]     OUT3_RDIV_FORCE2            0                  0x0              
+0x012B[2]     OUT3_RDIV_FORCE2            1                  0x1              
 0x012C[2:0]   OUT3_FORMAT                 1                  0x1              
 0x012C[3]     OUT3_SYNC_EN                1                  0x1              
 0x012C[5:4]   OUT3_DIS_STATE              0                  0x0              
 0x012C[7:6]   OUT3_CMOS_DRV               0                  0x0              
 0x012D[3:0]   OUT3_CM                     11                 0x0B             
 0x012D[6:4]   OUT3_AMPL                   3                  0x3              
-0x012E[2:0]   OUT3_MUX_SEL                0                  0x0              
+0x012E[2:0]   OUT3_MUX_SEL                3                  0x3              
 0x012E[5:4]   OUT3_VDD_SEL                2                  0x2              
 0x012E[3]     OUT3_VDD_SEL_EN             1                  0x1              
 0x012E[7:6]   OUT3_INV                    0                  0x0              
@@ -373,20 +402,20 @@ Location      Setting Name                Decimal Value      Hex Value
 0x0233[4]     P2_FRACN_EN                 0                  0x0              
 0x0234[3:0]   P3_FRACN_MODE               11                 0x0B             
 0x0234[4]     P3_FRACN_EN                 0                  0x0              
-0x0235[43:0]  MXAXB_NUM                   603979776000       0x08CA0000000    
-0x023B[31:0]  MXAXB_DEN                   2147483648         0x080000000      
-0x0250[23:0]  R0_REG                      1                  0x000001         
-0x0253[23:0]  R1_REG                      1                  0x000001         
-0x025C[23:0]  R2_REG                      1                  0x000001         
-0x025F[23:0]  R3_REG                      3                  0x000003         
-0x026B[7:0]   DESIGN_ID0                  49                 0x31             
-0x026C[7:0]   DESIGN_ID1                  50                 0x32             
-0x026D[7:0]   DESIGN_ID2                  53                 0x35             
-0x026E[7:0]   DESIGN_ID3                  98                 0x62             
-0x026F[7:0]   DESIGN_ID4                  97                 0x61             
-0x0270[7:0]   DESIGN_ID5                  115                0x73             
-0x0271[7:0]   DESIGN_ID6                  105                0x69             
-0x0272[7:0]   DESIGN_ID7                  99                 0x63             
+0x0235[43:0]  MXAXB_NUM                   978044583936       0x0E3B8000000    
+0x023B[31:0]  MXAXB_DEN                   3355443200         0x0C8000000      
+0x0250[23:0]  R0_REG                      0                  0x000000         
+0x0253[23:0]  R1_REG                      0                  0x000000         
+0x025C[23:0]  R2_REG                      0                  0x000000         
+0x025F[23:0]  R3_REG                      0                  0x000000         
+0x026B[7:0]   DESIGN_ID0                  78                 0x4E             
+0x026C[7:0]   DESIGN_ID1                  83                 0x53             
+0x026D[7:0]   DESIGN_ID2                  76                 0x4C             
+0x026E[7:0]   DESIGN_ID3                  83                 0x53             
+0x026F[7:0]   DESIGN_ID4                  50                 0x32             
+0x0270[7:0]   DESIGN_ID5                  0                  0x00             
+0x0271[7:0]   DESIGN_ID6                  0                  0x00             
+0x0272[7:0]   DESIGN_ID7                  0                  0x00             
 0x028A[4:0]   OOF0_TRG_THR_EXT            0                  0x00             
 0x028B[4:0]   OOF1_TRG_THR_EXT            0                  0x00             
 0x028C[4:0]   OOF2_TRG_THR_EXT            0                  0x00             
@@ -397,25 +426,25 @@ Location      Setting Name                Decimal Value      Hex Value
 0x0291[4:0]   OOF3_CLR_THR_EXT            0                  0x00             
 0x0292[3:0]   OOF_STOP_ON_LOS             15                 0x0F             
 0x0293[3:0]   OOF_CLEAR_ON_LOS            15                 0x0F             
-0x0294[7:4]   FASTLOCK_EXTEND_SCL         6                  0x6              
+0x0294[7:4]   FASTLOCK_EXTEND_SCL         9                  0x09             
 0x0296[1]     LOL_SLW_VALWIN_SELX         1                  0x1              
 0x0297[1]     FASTLOCK_DLY_ONSW_EN        1                  0x1              
 0x0299[1]     FASTLOCK_DLY_ONLOL_EN       1                  0x1              
-0x029D[19:0]  FASTLOCK_DLY_ONLOL          1858               0x00742          
-0x02A9[19:0]  FASTLOCK_DLY_ONSW           4915               0x01333          
+0x029D[19:0]  FASTLOCK_DLY_ONLOL          506                0x001FA          
+0x02A9[19:0]  FASTLOCK_DLY_ONSW           1228               0x004CC          
 0x02B7[3:2]   LOL_NOSIG_TIME              3                  0x3              
 0x02BC[7:6]   LOS_CMOS_MIN_PER_EN         0                  0x0              
-0x0302[43:0]  N0_NUM                      57982058496        0x00D80000000    
+0x0302[43:0]  N0_NUM                      120259084288       0x01C00000000    
 0x0308[31:0]  N0_DEN                      2147483648         0x080000000      
 0x030C[0]     N0_UPDATE                   0                  0x0              
-0x030D[43:0]  N1_NUM                      0                  0x00000000000    
-0x0313[31:0]  N1_DEN                      0                  0x00000000       
+0x030D[43:0]  N1_NUM                      120259084288       0x01C00000000    
+0x0313[31:0]  N1_DEN                      2147483648         0x080000000      
 0x0317[0]     N1_UPDATE                   0                  0x0              
-0x0318[43:0]  N2_NUM                      0                  0x00000000000    
-0x031E[31:0]  N2_DEN                      0                  0x00000000       
+0x0318[43:0]  N2_NUM                      30064771072        0x00700000000    
+0x031E[31:0]  N2_DEN                      2147483648         0x080000000      
 0x0322[0]     N2_UPDATE                   0                  0x0              
-0x0323[43:0]  N3_NUM                      0                  0x00000000000    
-0x0329[31:0]  N3_DEN                      0                  0x00000000       
+0x0323[43:0]  N3_NUM                      30064771072        0x00700000000    
+0x0329[31:0]  N3_DEN                      2147483648         0x080000000      
 0x032D[0]     N3_UPDATE                   0                  0x0              
 0x0338[1]     N_UPDATE                    0                  0x0              
 0x0339[4:0]   N_FSTEP_MSK                 31                 0x1F             
@@ -430,26 +459,26 @@ Location      Setting Name                Decimal Value      Hex Value
 0x0487[0]     ZDM_EN                      0                  0x0              
 0x0487[2:1]   ZDM_IN_SEL                  0                  0x0              
 0x0487[4]     ZDM_AUTOSW_EN               0                  0x0              
-0x0508[5:0]   BW0_PLL                     19                 0x13             
+0x0508[5:0]   BW0_PLL                     20                 0x14             
 0x0509[5:0]   BW1_PLL                     37                 0x25             
-0x050A[5:0]   BW2_PLL                     9                  0x09             
-0x050B[5:0]   BW3_PLL                     8                  0x08             
-0x050C[5:0]   BW4_PLL                     63                 0x3F             
+0x050A[5:0]   BW2_PLL                     10                 0x0A             
+0x050B[5:0]   BW3_PLL                     9                  0x09             
+0x050C[5:0]   BW4_PLL                     15                 0x0F             
 0x050D[5:0]   BW5_PLL                     63                 0x3F             
-0x050E[5:0]   FASTLOCK_BW0_PLL            19                 0x13             
-0x050F[5:0]   FASTLOCK_BW1_PLL            39                 0x27             
+0x050E[5:0]   FASTLOCK_BW0_PLL            21                 0x15             
+0x050F[5:0]   FASTLOCK_BW1_PLL            41                 0x29             
 0x0510[5:0]   FASTLOCK_BW2_PLL            9                  0x09             
 0x0511[5:0]   FASTLOCK_BW3_PLL            8                  0x08             
-0x0512[5:0]   FASTLOCK_BW4_PLL            63                 0x3F             
+0x0512[5:0]   FASTLOCK_BW4_PLL            15                 0x0F             
 0x0513[5:0]   FASTLOCK_BW5_PLL            63                 0x3F             
-0x0515[55:0]  M_NUM                       3015067041792      0x0002BE00000000 
+0x0515[55:0]  M_NUM                       3126736191488      0x0002D800000000 
 0x051C[31:0]  M_DEN                       2147483648         0x080000000      
 0x0521[3:0]   M_FRAC_MODE                 11                 0x0B             
 0x0521[4]     M_FRAC_EN                   0                  0x0              
 0x0521[5]     PLL_OUT_RATE_SEL            1                  0x1              
 0x052A[0]     IN_SEL_REGCTRL              1                  0x1              
 0x052A[3:1]   IN_SEL                      0                  0x0              
-0x052B[0]     FASTLOCK_AUTO_EN            0                  0x0              
+0x052B[0]     FASTLOCK_AUTO_EN            1                  0x1              
 0x052B[1]     FASTLOCK_MAN                0                  0x0              
 0x052C[0]     HOLD_EN                     1                  0x1              
 0x052C[3]     HOLD_RAMP_BYP               0                  0x0              
@@ -459,7 +488,7 @@ Location      Setting Name                Decimal Value      Hex Value
 0x052E[4:0]   HOLD_HIST_LEN               25                 0x19             
 0x052F[4:0]   HOLD_HIST_DELAY             25                 0x19             
 0x0531[4:0]   HOLD_REF_COUNT_FRC          0                  0x00             
-0x0532[23:0]  HOLD_15M_CYC_COUNT          867                0x000363         
+0x0532[23:0]  HOLD_15M_CYC_COUNT          868                0x000364         
 0x0535[0]     FORCE_HOLD                  0                  0x0              
 0x0536[1:0]   CLK_SWITCH_MODE             0                  0x0              
 0x0536[2]     HSW_EN                      0                  0x0              
@@ -476,7 +505,7 @@ Location      Setting Name                Decimal Value      Hex Value
 0x053E[4:0]   HSW_COARSE_PM_DLY           2                  0x02             
 0x0588[3:0]   HSW_FINE_PM_LEN             7                  0x7              
 0x0589[12:0]  PFD_EN_DELAY                13                 0x000D           
-0x058B[19:0]  HSW_MEAS_SETTLE             2832               0x00B10          
+0x058B[19:0]  HSW_MEAS_SETTLE             5976               0x01758          
 0x059B[1]     INIT_LP_CLOSE_HO            0                  0x0              
 0x059B[4]     HOLD_PRESERVE_HIST          0                  0x0              
 0x059B[5]     HOLD_FRZ_WITH_INTONLY       1                  0x1              
@@ -484,11 +513,11 @@ Location      Setting Name                Decimal Value      Hex Value
 0x059B[7]     HOLDEXIT_STD_BO             0                  0x0              
 0x059C[6]     HOLDEXIT_ST_BO              0                  0x0              
 0x059C[7]     HOLD_RAMPBP_NOHIST          1                  0x1              
-0x059D[5:0]   HOLDEXIT_BW0                19                 0x13             
+0x059D[5:0]   HOLDEXIT_BW0                20                 0x14             
 0x059E[5:0]   HOLDEXIT_BW1                39                 0x27             
-0x059F[5:0]   HOLDEXIT_BW2                9                  0x09             
-0x05A0[5:0]   HOLDEXIT_BW3                8                  0x08             
-0x05A1[5:0]   HOLDEXIT_BW4                63                 0x3F             
+0x059F[5:0]   HOLDEXIT_BW2                10                 0x0A             
+0x05A0[5:0]   HOLDEXIT_BW3                9                  0x09             
+0x05A1[5:0]   HOLDEXIT_BW4                15                 0x0F             
 0x05A2[5:0]   HOLDEXIT_BW5                63                 0x3F             
 0x05A4[7:0]   HSW_LIMIT                   8                  0x08             
 0x05A5[0]     HSW_LIMIT_ACTION            0                  0x0              
@@ -496,8 +525,8 @@ Location      Setting Name                Decimal Value      Hex Value
 0x05A6[3]     RAMP_SWITCH_EN              0                  0x0              
 0x05AC[0]     OUT_MAX_LIMIT_EN            1                  0x1              
 0x05AC[3]     HOLD_SETTLE_DET_EN          1                  0x1              
-0x05AD[15:0]  OUT_MAX_LIMIT_LMT           18432              0x4800           
-0x05B1[15:0]  HOLD_SETTLE_TARGET          754                0x02F2           
+0x05AD[15:0]  OUT_MAX_LIMIT_LMT           19102              0x4A9E           
+0x05B1[15:0]  HOLD_SETTLE_TARGET          782                0x030E           
 0x0802[15:0]  FIXREGSA0                   1333               0x0535           
 0x0804[7:0]   FIXREGSD0                   0                  0x00             
 0x0805[15:0]  FIXREGSA1                   0                  0x0000           
@@ -571,9 +600,9 @@ Location      Setting Name                Decimal Value      Hex Value
 0x094F[7:4]   IN_CMOS_USE1P8              15                 0x0F             
 0x095E[0]     MXAXB_INTEGER               0                  0x0              
 0x0A02[4:0]   N_ADD_0P5                   0                  0x00             
-0x0A03[4:0]   N_CLK_TO_OUTX_EN            1                  0x01             
-0x0A04[4:0]   N_PIBYP                     1                  0x01             
-0x0A05[4:0]   N_PDNB                      1                  0x01             
+0x0A03[4:0]   N_CLK_TO_OUTX_EN            15                 0x0F             
+0x0A04[4:0]   N_PIBYP                     15                 0x0F             
+0x0A05[4:0]   N_PDNB                      15                 0x0F             
 0x0A14[3]     N0_HIGH_FREQ                0                  0x0              
 0x0A1A[3]     N1_HIGH_FREQ                0                  0x0              
 0x0A20[3]     N2_HIGH_FREQ                0                  0x0              
@@ -607,7 +636,7 @@ Location      Setting Name                Decimal Value      Hex Value
 0x0B46[3:0]   LOS_CLK_DIS                 0                  0x0              
 0x0B47[4:0]   OOF_CLK_DIS                 14                 0x0E             
 0x0B48[4:0]   OOF_DIV_CLK_DIS             14                 0x0E             
-0x0B4A[4:0]   N_CLK_DIS                   14                 0x0E             
+0x0B4A[4:0]   N_CLK_DIS                   0                  0x00             
 0x0B57[11:0]  VCO_RESET_CALCODE           270                0x10E            
 0x0C02[2:0]   VAL_DIV_CTL0                3                  0x3              
 0x0C02[4]     VAL_DIV_CTL1                0                  0x0              
