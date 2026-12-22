@@ -40,7 +40,7 @@ void mgtInit(void);
 void mgtReset(void);
 void mgtCrank(void);
 void mgtShowStatus(void);
-#define MGTMON_SIZE 8
+#define MGTMON_SIZE 16
 uint32_t mgtFetchSysmon(unsigned index);
 void mgtSetActiveRx(uint32_t active);
 void mgtSetActiveTx(uint32_t active);
@@ -48,5 +48,7 @@ void mgtSetLoopback(int mgtIndex, int loopback);
 
 void mgtDRPwrite(int mgtIndex, int drpAddress, int value);
 int mgtDRPread(int mgtIndex, int drpAddress);
+
+int mgtDmonRead(int mgtIndex);
 
 #endif /* _MGT_H_ */

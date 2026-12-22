@@ -92,6 +92,25 @@ wire     [MGT_COUNT-1:0] drpRDY;
 wire drpRDYmux = drpRDY[mgtSel];
 reg busy = 0;
 
+// digital monitor
+wire [7:0] mgtDmon_a [0:MGT_COUNT-1]; // multi-bit with no sync :(
+reg [7:0] mgtDmon [0:MGT_COUNT-1];
+reg [7:0] mgtDmonMux = 0;
+if(1) begin : dmon
+    // as per UG476 (v1.12.1) "Capture the Digital Monitor Output"
+    // dmon output bits "change slowly in comparison to the RXUSRCLK2."
+    genvar m;
+    for(m=0; m<MGT_COUNT; m=m+1) begin : dmonM
+        (*ASYNC_REG="TRUE"*)
+        reg [7:0] a, b;
+        always @(posedge sysClk) begin
+            {a, b} <= {b, mgtDmon_a[m]};
+            if(a==b)
+                mgtDmon[m] <= a;
+        end
+    end
+end
+
 /*
  * Per-lane controls
  * By default power down all but first receiver.
@@ -129,6 +148,7 @@ always @(posedge sysClk) begin
      * Readback mux
      */
     mgtStatusMux <= mgtStatus[mgtSel];
+    mgtDmonMux <= mgtDmon[mgtSel];
     if(!busy && (sysDapStrobe ||sysCsrStrobe))
         mgtSel <= sysMGTsel;
 
@@ -390,7 +410,8 @@ assign sysStatus = {
     gt1_qplllock_in, gt1_qpllrefclklost_in,
     gt0_qplllock_in, gt0_qpllrefclklost_in,
     mgtStatusMux,
-    16'h0
+    8'h0,
+    mgtDmonMux
 };
 assign sysDap = {
     busy,
@@ -443,7 +464,7 @@ mgt mgt_i (
     .gt0_drprdy_out                 (drpRDY[6]), // output wire gt0_drprdy_out
     .gt0_drpwe_in                   (drpWE[6]),  // input wire gt0_drpwe_in
     //------------------------- Digital Monitor Ports --------------------------
-    .gt0_dmonitorout_out            (), // output wire [7:0] gt0_dmonitorout_out
+    .gt0_dmonitorout_out            (mgtDmon_a[6]), // output wire [7:0] gt0_dmonitorout_out
     //----------------------------- Loopback Ports -----------------------------
     .gt0_loopback_in                (loopback[6]), // input wire [2:0] gt0_loopback_in
     //---------------------------- Power-Down Ports ----------------------------
@@ -517,7 +538,7 @@ mgt mgt_i (
     .gt1_drprdy_out                 (drpRDY[4]), // output wire gt1_drprdy_out
     .gt1_drpwe_in                   (drpWE[4]),  // input wire gt1_drpwe_in
     //------------------------- Digital Monitor Ports --------------------------
-    .gt1_dmonitorout_out            (), // output wire [7:0] gt1_dmonitorout_out
+    .gt1_dmonitorout_out            (mgtDmon_a[4]), // output wire [7:0] gt1_dmonitorout_out
     //----------------------------- Loopback Ports -----------------------------
     .gt1_loopback_in                (loopback[4]), // input wire [2:0] gt1_loopback_in
     //---------------------------- Power-Down Ports ----------------------------
@@ -591,7 +612,7 @@ mgt mgt_i (
     .gt2_drprdy_out                 (drpRDY[5]), // output wire gt2_drprdy_out
     .gt2_drpwe_in                   (drpWE[5]),  // input wire gt2_drpwe_in
     //------------------------- Digital Monitor Ports --------------------------
-    .gt2_dmonitorout_out            (), // output wire [7:0] gt2_dmonitorout_out
+    .gt2_dmonitorout_out            (mgtDmon_a[5]), // output wire [7:0] gt2_dmonitorout_out
     //----------------------------- Loopback Ports -----------------------------
     .gt2_loopback_in                (loopback[5]), // input wire [2:0] gt2_loopback_in
     //---------------------------- Power-Down Ports ----------------------------
@@ -665,7 +686,7 @@ mgt mgt_i (
     .gt3_drprdy_out                 (drpRDY[7]), // output wire gt3_drprdy_out
     .gt3_drpwe_in                   (drpWE[7]),  // input wire gt3_drpwe_in
     //------------------------- Digital Monitor Ports --------------------------
-    .gt3_dmonitorout_out            (), // output wire [7:0] gt3_dmonitorout_out
+    .gt3_dmonitorout_out            (mgtDmon_a[7]), // output wire [7:0] gt3_dmonitorout_out
     //----------------------------- Loopback Ports -----------------------------
     .gt3_loopback_in                (loopback[7]), // input wire [2:0] gt3_loopback_in
     //---------------------------- Power-Down Ports ----------------------------
@@ -739,7 +760,7 @@ mgt mgt_i (
     .gt4_drprdy_out                 (drpRDY[2]), // output wire gt4_drprdy_out
     .gt4_drpwe_in                   (drpWE[2]),  // input wire gt4_drpwe_in
     //------------------------- Digital Monitor Ports --------------------------
-    .gt4_dmonitorout_out            (), // output wire [7:0] gt4_dmonitorout_out
+    .gt4_dmonitorout_out            (mgtDmon_a[2]), // output wire [7:0] gt4_dmonitorout_out
     //----------------------------- Loopback Ports -----------------------------
     .gt4_loopback_in                (loopback[2]), // input wire [2:0] gt4_loopback_in
     //---------------------------- Power-Down Ports ----------------------------
@@ -813,7 +834,7 @@ mgt mgt_i (
     .gt5_drprdy_out                 (drpRDY[0]), // output wire gt5_drprdy_out
     .gt5_drpwe_in                   (drpWE[0]),  // input wire gt5_drpwe_in
     //------------------------- Digital Monitor Ports --------------------------
-    .gt5_dmonitorout_out            (), // output wire [7:0] gt5_dmonitorout_out
+    .gt5_dmonitorout_out            (mgtDmon_a[0]), // output wire [7:0] gt5_dmonitorout_out
     //----------------------------- Loopback Ports -----------------------------
     .gt5_loopback_in                (loopback[0]), // input wire [2:0] gt5_loopback_in
     //---------------------------- Power-Down Ports ----------------------------
@@ -888,7 +909,7 @@ mgt mgt_i (
     .gt6_drprdy_out                 (drpRDY[1]), // output wire gt6_drprdy_out
     .gt6_drpwe_in                   (drpWE[1]),  // input wire gt6_drpwe_in
     //------------------------- Digital Monitor Ports --------------------------
-    .gt6_dmonitorout_out            (), // output wire [7:0] gt6_dmonitorout_out
+    .gt6_dmonitorout_out            (mgtDmon_a[1]), // output wire [7:0] gt6_dmonitorout_out
     //----------------------------- Loopback Ports -----------------------------
     .gt6_loopback_in                (loopback[1]), // input wire [2:0] gt6_loopback_in
     //---------------------------- Power-Down Ports ----------------------------
@@ -962,7 +983,7 @@ mgt mgt_i (
     .gt7_drprdy_out                 (drpRDY[3]), // output wire gt7_drprdy_out
     .gt7_drpwe_in                   (drpWE[3]),  // input wire gt7_drpwe_in
     //------------------------- Digital Monitor Ports --------------------------
-    .gt7_dmonitorout_out            (), // output wire [7:0] gt7_dmonitorout_out
+    .gt7_dmonitorout_out            (mgtDmon_a[3]), // output wire [7:0] gt7_dmonitorout_out
     //----------------------------- Loopback Ports -----------------------------
     .gt7_loopback_in                (loopback[3]), // input wire [2:0] gt7_loopback_in
     //---------------------------- Power-Down Ports ----------------------------

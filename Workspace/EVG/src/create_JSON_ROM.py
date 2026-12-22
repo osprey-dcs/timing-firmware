@@ -418,6 +418,13 @@ def base_build():
           "data_width": 32,
           "sign": "unsigned"
         },
+        "MGT:dmon": {
+          "access": "r",
+          "addr_width": 3, # 8x
+          "base_addr": 432+4,
+          "data_width": 7,
+          "sign": "unsigned"
+        },
         "MARBLE:PLL:SET_Y1": {
           "access": "w",
           "addr_width": 0,

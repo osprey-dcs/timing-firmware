@@ -58,6 +58,8 @@
 #define CSR_R_RX_LANE_RESET_DONE        0x00040000
 #define CSR_R_RX_LANE_FSM_RESET_DONE    0x00020000
 #define CSR_R_TX_LANE_FSM_RESET_DONE    0x00010000
+// per-channel digital monitor
+#define CSR_R_DMON                      0x000000ff
 
 #define PLLS_LOCKED    (CSR_R_QPLL1_LOCKED | CSR_R_QPLL0_LOCKED)
 #define PLLS_REFCLK_LOST (CSR_R_QPLL1_REFCLK_LOST|CSR_R_QPLL0_REFCLK_LOST)
@@ -84,6 +86,11 @@
 #define LOOBPACK_FAR_PMA    4
 #define LOOBPACK_FAR_PCS    6
 */
+
+#define DRP_REG_PCS_RSVD_ATTR_15_0 (0x6f)
+#define DRP_REG_DMONITOR_CFG_15_0  (0x86)
+#define DRP_REG_DMONITOR_CFG_23_16 (0x87)
+#define DRP_REG_RX_DEBUG_CFG       (0xa5)
 
 /*
  * For now, start by assuming that all lanes are active
@@ -156,6 +163,25 @@ mgtInit(void)
     microsecondSpin(1);
     // deassert resets, attempt to clear ref. clock loss-of-lock latch
     GPIO_WRITE(GPIO_IDX_MGT_CSR, CSR_W_RX_LANE_RESET | CSR_W_LOL_CLEAR);
+
+    for(unsigned i=0; i<CFG_MGT_COUNT; i++) {
+        int temp = mgtDRPread(i, DRP_REG_PCS_RSVD_ATTR_15_0);
+        if(temp<0) {
+            printf("ERROR %s oops\n", __func__);
+            break; //oops
+        }
+        // from UG476 section on Digital Monitor setup
+        // set PCS_RSVD_ATTR[6:4] = 0b100
+        temp = (temp & ~0x70) | 0x40;
+        mgtDRPwrite(i, DRP_REG_PCS_RSVD_ATTR_15_0, temp);
+
+        // special... DMONITOR_CFG=1 to monitor RX CDR phase wrt. ref. clock
+        mgtDRPwrite(i, DRP_REG_DMONITOR_CFG_23_16, 0x0000);
+        mgtDRPwrite(i, DRP_REG_DMONITOR_CFG_15_0 , 0x0001); // 0x8101
+
+        temp = mgtDRPread(i, DRP_REG_RX_DEBUG_CFG);
+        printf("RX_DEBUG_CFG %d\n", temp);
+    }
 
     mgtRst = rstIdle;
 }
@@ -266,6 +292,12 @@ mgtFetchSysmon(unsigned int index)
     case 0: return GPIO_READ(GPIO_IDX_LINK_STATUS);
     case 1: return GPIO_READ(GPIO_IDX_MGT_CSR);
     case 2: return mgtRstCount;
+    case 4 ... 12: {
+        int v = mgtDmonRead(index-4);
+        if(v<0)
+            return 0x3f;
+        return v&0x7f;
+    }
     case MGTMON_SIZE...0xff: // compile error if SIZE too small
     default: return 0xdeadbeef;
     }
@@ -330,4 +362,14 @@ mgtDRPread(int mgtIndex, int drpAddress)
                                                     csr & DRP_RW_DATA_MASK);
     }
     return csr & DRP_RW_DATA_MASK;
+}
+
+int mgtDmonRead(int mgtIndex)
+{
+    if ((mgtIndex < 0) || (mgtIndex >= CFG_MGT_COUNT)) {
+        return -1;
+    }
+
+    GPIO_WRITE(GPIO_IDX_MGT_CSR, CSR_W_SEL(mgtIndex));
+    return GPIO_READ(GPIO_IDX_MGT_CSR) & CSR_R_DMON;
 }
